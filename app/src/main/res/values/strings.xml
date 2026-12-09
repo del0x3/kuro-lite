@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">KURO Lite</string>
+    <string name="kuro_accessibility_service_description">KURO Lite: защита фокуса и блокировка сторонних приложений</string>
+</resources>

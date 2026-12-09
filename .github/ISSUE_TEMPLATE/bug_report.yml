@@ -1,0 +1,43 @@
+name: Баг-репорт
+description: Сообщить об ошибке в защите, браузере, PDF или будильнике KURO Lite
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Устройство и версия Android
+      placeholder: "Например: Samsung Galaxy A16, Android 16 (SDK 36)"
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Модуль / компонент
+      options:
+        - Защита (Guard / Accessibility / Telegram)
+        - Браузер и скачивания (Browser / PDF)
+        - Будильник и штрихкоды (Ritual / Alarm)
+        - Сборка / Граф модулей
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги воспроизведения
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ожидаемое поведение
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Логи adb logcat (если есть)
+      render: shell

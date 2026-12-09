@@ -1,0 +1,230 @@
+package com.kuro.lite
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Intent
+import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
+import com.kuro.lite.feature.guard.data.AccessibilityTreeExtractor
+import com.kuro.lite.feature.guard.data.GuardRuntimeState
+import com.kuro.lite.feature.guard.domain.AccessDecision
+import com.kuro.lite.feature.guard.domain.AccessPolicy
+import com.kuro.lite.feature.guard.domain.AccessTarget
+import com.kuro.lite.feature.guard.domain.AccessTargetFacts
+import com.kuro.lite.feature.guard.domain.AccessTargetResolver
+import com.kuro.lite.feature.guard.domain.DenyReason
+import com.kuro.lite.feature.guard.domain.TelegramSurface
+import com.kuro.lite.feature.guard.domain.TelegramUiClassifier
+import com.kuro.lite.feature.ritual.data.RitualAlarmRuntimeState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+class KuroAccessibilityService : AccessibilityService() {
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private lateinit var targetResolver: AccessTargetResolver
+    private val telegramClassifier = TelegramUiClassifier()
+    private var lastBlockedTarget: String? = null
+    private var lastBlockedAt = 0L
+    private var lastAlarmBringToFrontAt = 0L
+
+    override fun onServiceConnected() {
+        targetResolver = AccessTargetResolver(
+            ownServiceLabel = applicationInfo.loadLabel(packageManager).toString(),
+            ownServiceDescription = getString(R.string.kuro_accessibility_service_description)
+        )
+        updateEventSubscription(includeSettingsContent = false)
+        GuardRuntimeState.setAccessibilityRunning(true)
+    }
+
+    override fun onDestroy() {
+        GuardRuntimeState.setAccessibilityRunning(false)
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        val eventPackageName = event.packageName?.toString()
+        if (RitualAlarmRuntimeState.isRinging.value) {
+            val activePkg = rootInActiveWindow?.packageName?.toString()
+            if (
+                activePkg == packageName ||
+                isImePackage(eventPackageName) ||
+                isImePackage(activePkg) ||
+                eventPackageName in AccessTargetResolver.PERMISSION_CONTROLLER_PACKAGES ||
+                activePkg in AccessTargetResolver.PERMISSION_CONTROLLER_PACKAGES
+            ) {
+                return
+            }
+            val fgPkg = activePkg ?: eventPackageName
+            val now = System.currentTimeMillis()
+            if (fgPkg != null && fgPkg != packageName && now - lastAlarmBringToFrontAt >= ALARM_BRING_TO_FRONT_THROTTLE_MS) {
+                lastAlarmBringToFrontAt = now
+                val alarmIntent = Intent(this, ToothbrushAlarmActivity::class.java).apply {
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                }
+                try {
+                    startActivity(alarmIntent)
+                } catch (_: Exception) {
+                }
+            }
+            return
+        }
+
+        val activeRoot =
+            if (
+                event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+                event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+                isMonitoredPackage(eventPackageName)
+            ) {
+                rootInActiveWindow
+            } else {
+                null
+            }
+
+        val activePackageName = activeRoot?.packageName?.toString()
+        val packageName =
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                eventPackageName ?: activePackageName
+            } else {
+                activePackageName ?: eventPackageName
+            }
+
+        val isSettingsOrInstallerOrTelegram = isMonitoredPackage(packageName)
+
+        if (
+            event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        ) {
+            updateEventSubscription(includeSettingsContent = isSettingsOrInstallerOrTelegram)
+        }
+
+        if (!isRelevantEvent(event.eventType, packageName)) return
+
+        val settingsFacts = activeRoot?.takeIf {
+            packageName == AccessTargetResolver.ANDROID_SETTINGS_PACKAGE ||
+                packageName in AccessTargetResolver.PACKAGE_INSTALLER_PACKAGES ||
+                packageName in AccessTargetResolver.PERMISSION_CONTROLLER_PACKAGES
+        }?.let(AccessibilityTreeExtractor::collectSettingsFacts)
+
+        val target = if (packageName == TelegramUiClassifier.PACKAGE && activeRoot?.packageName?.toString() == packageName) {
+            AccessTarget.Telegram(telegramClassifier.classify(AccessibilityTreeExtractor.collectTelegramFacts(activeRoot)))
+        } else {
+            targetResolver.resolve(
+                AccessTargetFacts(
+                    packageName = packageName,
+                    className = event.className?.toString() ?: activeRoot?.className?.toString(),
+                    visibleTexts = settingsFacts?.first.orEmpty(),
+                    settingsViewIds = settingsFacts?.second.orEmpty()
+                )
+            )
+        } ?: return
+
+        val container = (application as KuroLiteApplication).container
+        val decision = AccessPolicy.evaluate(
+            target = target,
+            allowedApps = container.allowedAppsStore.getAllowedPackages(),
+            emergencyActive = container.emergencyStore.isActive()
+        )
+
+        if (decision is AccessDecision.Deny) {
+            enforceDeny(target, decision.reason)
+        }
+    }
+
+    override fun onInterrupt() {}
+
+    private fun isImePackage(pkg: String?): Boolean =
+        pkg != null && (
+            pkg.contains("inputmethod", ignoreCase = true) ||
+                pkg.contains("honeyboard", ignoreCase = true) ||
+                pkg.contains("keyboard", ignoreCase = true) ||
+                pkg.contains("gboard", ignoreCase = true)
+            )
+
+    private fun enforceDeny(target: AccessTarget, reason: DenyReason) {
+        val targetLabel = when (target) {
+            is AccessTarget.App -> target.packageName
+            is AccessTarget.Telegram -> "telegram_${target.surface.name.lowercase()}"
+            AccessTarget.AccessibilityServicesScreen -> "accessibility_services"
+            AccessTarget.KuroAccessibilityScreen -> "kuro_accessibility_screen"
+            AccessTarget.AppManagementScreen -> "app_management_screen"
+            AccessTarget.KuroRemovalScreen -> "kuro_removal_screen"
+        }
+
+        val now = System.currentTimeMillis()
+        val shouldNotify = targetLabel != lastBlockedTarget || now - lastBlockedAt >= BLOCKED_DEDUP_MS
+        if (shouldNotify) {
+            lastBlockedTarget = targetLabel
+            lastBlockedAt = now
+        }
+
+        if (reason == DenyReason.TELEGRAM_CHANNEL_RESTRICTED && target is AccessTarget.Telegram) {
+            if (shouldNotify) {
+                Toast.makeText(this, "KURO Lite: каналы и паблики Telegram заблокированы", Toast.LENGTH_SHORT).show()
+            }
+            if (performGlobalAction(GLOBAL_ACTION_BACK)) {
+                serviceScope.launch {
+                    delay(TELEGRAM_BACK_SETTLE_MS)
+                    rootInActiveWindow?.takeIf { it.packageName?.toString() == TelegramUiClassifier.PACKAGE }?.let { root ->
+                        val surface = telegramClassifier.classify(AccessibilityTreeExtractor.collectTelegramFacts(root))
+                        if (surface in setOf(TelegramSurface.DISCOVERY, TelegramSurface.BROADCAST, TelegramSurface.WEBVIEW)) {
+                            performGlobalAction(GLOBAL_ACTION_HOME)
+                        }
+                    }
+                }
+                return
+            }
+        }
+
+        performGlobalAction(GLOBAL_ACTION_HOME)
+    }
+
+    private fun isMonitoredPackage(packageName: String?): Boolean =
+        packageName == AccessTargetResolver.ANDROID_SETTINGS_PACKAGE ||
+            packageName == TelegramUiClassifier.PACKAGE ||
+            packageName in AccessTargetResolver.PACKAGE_INSTALLER_PACKAGES ||
+            packageName in AccessTargetResolver.PERMISSION_CONTROLLER_PACKAGES
+
+    private fun updateEventSubscription(includeSettingsContent: Boolean) {
+        serviceInfo = (serviceInfo ?: AccessibilityServiceInfo()).apply {
+            eventTypes =
+                BASE_EVENT_TYPES or
+                    if (includeSettingsContent) {
+                        AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+                    } else {
+                        0
+                    }
+            feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            notificationTimeout = 0
+        }
+    }
+
+    private fun isRelevantEvent(eventType: Int, packageName: String?): Boolean {
+        if (packageName.isNullOrBlank()) return false
+        val monitored = isMonitoredPackage(packageName)
+        return when (eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> true
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> true
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> monitored
+            else -> false
+        }
+    }
+
+    companion object {
+        private const val BLOCKED_DEDUP_MS = 1_000L
+        private const val ALARM_BRING_TO_FRONT_THROTTLE_MS = 700L
+        private const val TELEGRAM_BACK_SETTLE_MS = 250L
+        private const val BASE_EVENT_TYPES =
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                AccessibilityEvent.TYPE_WINDOWS_CHANGED
+    }
+}

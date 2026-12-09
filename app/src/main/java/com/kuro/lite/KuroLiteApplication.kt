@@ -1,0 +1,15 @@
+package com.kuro.lite
+
+import android.app.Application
+import com.kuro.lite.feature.ritual.data.ToothbrushAlarmScheduler
+
+class KuroLiteApplication : Application() {
+    lateinit var container: KuroAppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = KuroAppContainer(this)
+        ToothbrushAlarmScheduler.rescheduleAll(this)
+    }
+}

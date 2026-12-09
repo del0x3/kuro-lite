@@ -1,0 +1,73 @@
+name: KURO Lite CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Multi-Module Verification & Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run all module tests & assemble debug APK
+        run: >
+          ./gradlew
+          :core:domain:test
+          :feature:guard:domain:test
+          :feature:browser:domain:test
+          :feature:browser:data:test
+          :feature:ritual:domain:test
+          :feature:guard:data:testDebugUnitTest
+          :feature:ritual:data:testDebugUnitTest
+          :app:assembleDebug
+          --no-daemon --stacktrace
+
+      - name: Verify domain blocklist & artworks inside APK
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          unzip -l "$APK" | grep -q "kuro/browser-blocked-domains.txt"
+          unzip -l "$APK" | grep -q "art_kuro_hero.jpg"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: "**/build/reports/tests/**"
+          retention-days: 7
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuro-lite-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

@@ -1,0 +1,25 @@
+# Local environment & IDE
+local.properties
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Gradle & Kotlin caches
+.gradle/
+.kotlin/
+captures/
+.cxx/
+
+# Build outputs & binaries
+build/
+**/build/
+*.apk
+*.ap_
+*.aab
+*.dex
+
+# Signing keys
+*.jks
+*.keystore
