@@ -20,7 +20,7 @@ $adbArgs = if ($Serial) { @("-s", $Serial) } else { @() }
 
 $devices = & $adb devices | Select-String -Pattern "^\S+\s+device$"
 if (-not $devices) {
-    throw "Нет подключённого ADB-устройства в состоянии 'device'. Включите отладку по USB и подключите телефон."
+    throw "Нет подключённого ADB-устройства в состоянии 'device'. Включите отладку по USB или Wireless ADB."
 }
 
 if (-not $SkipBuild) {
@@ -38,12 +38,9 @@ Write-Host "[2/5] Безопасная установка поверх (adb inst
 & $adb @adbArgs install -r $apkPath
 if ($LASTEXITCODE -ne 0) { throw "Не удалось установить APK." }
 
-Write-Host "[3/5] Выдача runtime и защищённых разрешений (UsageStats, Night Display)..." -ForegroundColor Cyan
+Write-Host "[3/5] Выдача runtime и защищённых разрешений..." -ForegroundColor Cyan
 $permissions = @(
     "android.permission.CAMERA",
-    "android.permission.RECORD_AUDIO",
-    "android.permission.ACCESS_FINE_LOCATION",
-    "android.permission.ACCESS_COARSE_LOCATION",
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.WRITE_SECURE_SETTINGS"
 )
@@ -52,6 +49,10 @@ foreach ($perm in $permissions) {
 }
 & $adb @adbArgs shell appops set com.kuro.lite GET_USAGE_STATS allow
 & $adb @adbArgs shell appops set com.kuro.lite WRITE_SETTINGS allow
+& $adb @adbArgs shell appops set com.kuro.lite SCHEDULE_EXACT_ALARM allow
+& $adb @adbArgs shell appops set com.kuro.lite SYSTEM_ALERT_WINDOW allow
+& $adb @adbArgs shell dumpsys deviceidle whitelist +com.kuro.lite | Out-Null
+& $adb @adbArgs shell cmd role add-role-holder --user 0 android.app.role.BROWSER com.kuro.lite | Out-Null
 
 Write-Host "[4/5] Активация AccessibilityService (сохраняя остальные службы)..." -ForegroundColor Cyan
 $targetService = "com.kuro.lite/com.kuro.lite.KuroAccessibilityService"
@@ -66,7 +67,7 @@ if ([string]::IsNullOrWhiteSpace($currentServices) -or $currentServices -eq "nul
 & $adb @adbArgs shell settings put secure enabled_accessibility_services $nextServices
 & $adb @adbArgs shell settings put secure accessibility_enabled 1
 
-Write-Host "[5/5] Включение Private DNS (CleanBrowsing Adult Filter)..." -ForegroundColor Cyan
+Write-Host "[5/5] Инициализация Private DNS (CleanBrowsing Adult Filter + Adaptive Network)..." -ForegroundColor Cyan
 & $adb @adbArgs shell settings put global private_dns_mode hostname
 & $adb @adbArgs shell settings put global private_dns_specifier adult-filter-dns.cleanbrowsing.org
 

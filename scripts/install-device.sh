@@ -57,18 +57,19 @@ fi
 echo "[2/5] Безопасная установка поверх (adb install -r)..."
 "$ADB_BIN" "${ADB_ARGS[@]}" install -r "$APK_PATH"
 
-echo "[3/5] Выдача runtime и защищённых разрешений (UsageStats, Night Display)..."
+echo "[3/5] Выдача runtime и защищённых разрешений..."
 for perm in \
   android.permission.CAMERA \
-  android.permission.RECORD_AUDIO \
-  android.permission.ACCESS_FINE_LOCATION \
-  android.permission.ACCESS_COARSE_LOCATION \
   android.permission.POST_NOTIFICATIONS \
   android.permission.WRITE_SECURE_SETTINGS; do
   "$ADB_BIN" "${ADB_ARGS[@]}" shell pm grant com.kuro.lite "$perm" >/dev/null 2>&1 || true
 done
 "$ADB_BIN" "${ADB_ARGS[@]}" shell appops set com.kuro.lite GET_USAGE_STATS allow
 "$ADB_BIN" "${ADB_ARGS[@]}" shell appops set com.kuro.lite WRITE_SETTINGS allow
+"$ADB_BIN" "${ADB_ARGS[@]}" shell appops set com.kuro.lite SCHEDULE_EXACT_ALARM allow
+"$ADB_BIN" "${ADB_ARGS[@]}" shell appops set com.kuro.lite SYSTEM_ALERT_WINDOW allow
+"$ADB_BIN" "${ADB_ARGS[@]}" shell dumpsys deviceidle whitelist +com.kuro.lite >/dev/null 2>&1 || true
+"$ADB_BIN" "${ADB_ARGS[@]}" shell cmd role add-role-holder --user 0 android.app.role.BROWSER com.kuro.lite >/dev/null 2>&1 || true
 
 echo "[4/5] Активация AccessibilityService (сохраняя остальные службы)..."
 TARGET_SERVICE="com.kuro.lite/com.kuro.lite.KuroAccessibilityService"
