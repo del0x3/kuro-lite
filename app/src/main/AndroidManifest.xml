@@ -114,6 +114,8 @@
             <intent-filter>
                 <action android:name="com.kuro.lite.action.OWNER_RESTORE_DAY" />
                 <action android:name="com.kuro.lite.action.DEBUG_ACTIVATE_NIGHT" />
+                <action android:name="com.kuro.lite.action.DEBUG_SIMULATE_CAPTIVE_PORTAL" />
+                <action android:name="com.kuro.lite.action.DEBUG_RECONCILE_NETWORK" />
             </intent-filter>
         </receiver>
 

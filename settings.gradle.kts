@@ -30,5 +30,7 @@ include(
     ":feature:ritual:data",
     ":feature:ritual:ui",
     ":feature:night:domain",
-    ":feature:night:data"
+    ":feature:night:data",
+    ":feature:network:domain",
+    ":feature:network:data"
 )

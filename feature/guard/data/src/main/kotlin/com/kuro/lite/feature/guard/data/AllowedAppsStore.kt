@@ -50,6 +50,9 @@ class AllowedAppsStore internal constructor(
         "com.android.systemui",
         "com.android.permissioncontroller",
         "com.google.android.permissioncontroller",
+        "com.google.android.captiveportallogin",
+        "com.android.captiveportallogin",
+        "com.android.wifi.dialog",
         "com.android.vending"
     )
 

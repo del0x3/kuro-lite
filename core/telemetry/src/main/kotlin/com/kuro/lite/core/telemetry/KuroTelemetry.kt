@@ -268,7 +268,12 @@ object KuroTelemetry {
 
     fun checkSystemIntegrityIfDue(
         context: Context,
-        expectedDns: String = "adult-filter-dns.cleanbrowsing.org"
+        trustedDnsHosts: Set<String> = setOf(
+            "adult-filter-dns.cleanbrowsing.org",
+            "family.cloudflare-dns.com",
+            "family.adguard-dns.com"
+        ),
+        authorizedDnsFallback: Boolean = false
     ) {
         val nowMs = System.currentTimeMillis()
         val prev = lastIntegrityCheckMs.get()
@@ -284,11 +289,13 @@ object KuroTelemetry {
                 val dir = telemetryDir(app)
                 hydrateDayIfNeeded(dir, date)
 
-                // 1. Private DNS check
+                // 1. Private DNS check (allows authorized opportunistic fallback during captive portals)
                 val mode = Settings.Global.getString(app.contentResolver, "private_dns_mode") ?: "null"
                 val spec = Settings.Global.getString(app.contentResolver, "private_dns_specifier") ?: "null"
+                val dnsHealthy = (mode == "hostname" && spec in trustedDnsHosts) ||
+                    (mode == "opportunistic" && authorizedDnsFallback)
                 val dnsSnapshot = "$mode:$spec"
-                if (mode != "hostname" || spec != expectedDns) {
+                if (!dnsHealthy) {
                     if (lastDnsTamperState != dnsSnapshot) {
                         lastDnsTamperState = dnsSnapshot
                         appendEventInternal(dir, zdt.toLocalDate(), nowMs, date, timeStr, "dns_tamper", mapOf("mode" to mode, "specifier" to spec))

@@ -48,6 +48,7 @@ jobs:
           :feature:browser:data:test
           :feature:ritual:domain:test
           :feature:night:domain:test
+          :feature:network:domain:test
           :feature:guard:data:testDebugUnitTest
           :feature:ritual:data:testDebugUnitTest
           :feature:night:data:testDebugUnitTest

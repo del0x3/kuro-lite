@@ -28,7 +28,7 @@
 
 ### Вариант A — установка и настройка одной командой (рекомендуется)
 
-Скрипт сам соберёт `app-debug.apk`, установит обновление поверх (`adb install -r` — **без потери сохранённых штрихкодов и белого списка**), выдаст нужные разрешения (`CAMERA`, `RECORD_AUDIO`, `LOCATION`, `POST_NOTIFICATIONS`), активирует `AccessibilityService` (не затирая другие службы) и включит системный **Private DNS (CleanBrowsing Adult Filter)**:
+Скрипт сам соберёт `app-debug.apk`, установит обновление поверх (`adb install -r` — **без потери сохранённых штрихкодов и белого списка**), выдаст нужные разрешения (`CAMERA`, `POST_NOTIFICATIONS`, `WRITE_SECURE_SETTINGS`, `UsageStats`), активирует `AccessibilityService` (не затирая другие службы) и включит адаптивный **Private DNS** (`CleanBrowsing Adult Filter` с авто-резервом на `Cloudflare Family` / `AdGuard Family` и бесшовным авто-откатом на `opportunistic` в публичных Wi-Fi с captive-порталами):
 
 ```powershell
 # Windows (PowerShell)

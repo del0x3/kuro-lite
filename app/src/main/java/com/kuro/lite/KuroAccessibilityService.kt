@@ -20,6 +20,7 @@ import com.kuro.lite.feature.guard.domain.AccessTargetResolver
 import com.kuro.lite.feature.guard.domain.DenyReason
 import com.kuro.lite.feature.guard.domain.TelegramSurface
 import com.kuro.lite.feature.guard.domain.TelegramUiClassifier
+import com.kuro.lite.feature.network.data.KuroNetworkController
 import com.kuro.lite.feature.night.data.KuroNightController
 import com.kuro.lite.feature.ritual.data.RitualAlarmRuntimeState
 import kotlinx.coroutines.CoroutineScope
@@ -94,11 +95,13 @@ class KuroAccessibilityService : AccessibilityService() {
             ContextCompat.registerReceiver(this, packageReceiver, pkgFilter, ContextCompat.RECEIVER_EXPORTED)
             packageReceiverRegistered = true
         }
+        KuroNetworkController.start(this)
         KuroTelemetry.logEvent(this, "accessibility_connected")
     }
 
     override fun onDestroy() {
         GuardRuntimeState.setAccessibilityRunning(false)
+        KuroNetworkController.stop(this)
         KuroTelemetry.flushActiveSession(this)
         if (screenReceiverRegistered) {
             try {
@@ -121,7 +124,10 @@ class KuroAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         KuroTelemetry.captureScreenTimeAndSummaryIfDue(this)
-        KuroTelemetry.checkSystemIntegrityIfDue(this)
+        KuroTelemetry.checkSystemIntegrityIfDue(
+            context = this,
+            authorizedDnsFallback = KuroNetworkController.isAuthorizedFallbackActive(this)
+        )
         KuroNightController.auditNightComplianceIfDue(this)
         val eventPackageName = event.packageName?.toString()
         if (RitualAlarmRuntimeState.isRinging.value) {

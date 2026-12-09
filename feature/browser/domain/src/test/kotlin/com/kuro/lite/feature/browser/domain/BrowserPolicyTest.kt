@@ -179,4 +179,12 @@ class BrowserPolicyTest {
         assertFalse(assetPolicy.allows("   "))
         assertFalse(assetPolicy.allows(null))
     }
+
+    @Test
+    fun allowsCaptivePortalLanCgnatAndLinkLocalButBlocksPublicRawIp() {
+        assertTrue(assetPolicy.allows("http://100.64.0.1/login"))
+        assertTrue(assetPolicy.allows("http://169.254.1.1/"))
+        assertTrue(assetPolicy.allows("http://192.168.1.1/"))
+        assertFalse(assetPolicy.allows("http://1.2.3.4/"))
+    }
 }
