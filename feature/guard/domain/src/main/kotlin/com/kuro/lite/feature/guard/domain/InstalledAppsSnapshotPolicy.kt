@@ -115,6 +115,14 @@ object InstalledAppsSnapshotPolicy {
         "com.samsung.knox.securefolder"
     )
 
+    val blockedGamePackages = setOf(
+        "com.nekki.shadowfight",
+        "com.nekki.shadowfight2",
+        "com.nekki.shadowfight3",
+        "com.nekki.shadowfightarena",
+        "com.nekki.shadowfight.shades"
+    )
+
     fun browserPackages(
         declaredBrowserPackages: Set<String>,
         launchablePackages: Set<String>,
@@ -126,5 +134,5 @@ object InstalledAppsSnapshotPolicy {
         browserPackages: Set<String>,
         ownPackageName: String
     ): Set<String> =
-        (installedPackages - browserPackages - youtubePackages - foodDeliveryPackages - adultAndNsfwGatewayPackages) + ownPackageName
+        (installedPackages - browserPackages - youtubePackages - foodDeliveryPackages - adultAndNsfwGatewayPackages - blockedGamePackages) + ownPackageName
 }

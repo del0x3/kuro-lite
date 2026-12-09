@@ -40,6 +40,7 @@ class KuroAccessibilityService : AccessibilityService() {
     @Volatile private var pendingAfterUnlock = false
     private var screenReceiverRegistered = false
     private var packageReceiverRegistered = false
+    private var currentIncludeContent: Boolean? = null
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -126,7 +127,7 @@ class KuroAccessibilityService : AccessibilityService() {
         KuroTelemetry.captureScreenTimeAndSummaryIfDue(this)
         KuroTelemetry.checkSystemIntegrityIfDue(
             context = this,
-            authorizedDnsFallback = KuroNetworkController.isAuthorizedFallbackActive(this)
+            authorizedDnsFallbackProvider = { KuroNetworkController.isAuthorizedFallbackActive(this) }
         )
         KuroNightController.auditNightComplianceIfDue(this)
         val eventPackageName = event.packageName?.toString()
@@ -160,16 +161,10 @@ class KuroAccessibilityService : AccessibilityService() {
             return
         }
 
-        val activeRoot =
-            if (
-                event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
-                event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
-                isMonitoredPackage(eventPackageName)
-            ) {
-                rootInActiveWindow
-            } else {
-                null
-            }
+        val needsRoot = eventPackageName == null ||
+            event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+            isMonitoredPackage(eventPackageName)
+        val activeRoot = if (needsRoot) rootInActiveWindow else null
 
         val activePackageName = activeRoot?.packageName?.toString()
         val packageName =
@@ -181,10 +176,7 @@ class KuroAccessibilityService : AccessibilityService() {
 
         val isSettingsOrInstallerOrTelegram = isMonitoredPackage(packageName)
 
-        if (
-            event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-            event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        ) {
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             updateEventSubscription(includeSettingsContent = isSettingsOrInstallerOrTelegram)
         }
 
@@ -298,6 +290,8 @@ class KuroAccessibilityService : AccessibilityService() {
             packageName in AccessTargetResolver.PERMISSION_CONTROLLER_PACKAGES
 
     private fun updateEventSubscription(includeSettingsContent: Boolean) {
+        if (currentIncludeContent == includeSettingsContent) return
+        currentIncludeContent = includeSettingsContent
         serviceInfo = (serviceInfo ?: AccessibilityServiceInfo()).apply {
             eventTypes =
                 BASE_EVENT_TYPES or
@@ -307,8 +301,8 @@ class KuroAccessibilityService : AccessibilityService() {
                         0
                     }
             feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-            notificationTimeout = 0
+            flags = AccessibilityServiceInfo.DEFAULT
+            notificationTimeout = 80L
         }
     }
 
@@ -317,7 +311,6 @@ class KuroAccessibilityService : AccessibilityService() {
         val monitored = isMonitoredPackage(packageName)
         return when (eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> true
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> true
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> monitored
             else -> false
         }
@@ -333,7 +326,6 @@ class KuroAccessibilityService : AccessibilityService() {
             "com.android.systemui"
         )
         private const val BASE_EVENT_TYPES =
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
-                AccessibilityEvent.TYPE_WINDOWS_CHANGED
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
     }
 }

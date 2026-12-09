@@ -43,11 +43,12 @@ object AccessPolicy {
             return AccessDecision.Allow()
         }
 
-        // Step 5: Mandatory YouTube/food-delivery blocks & immutable allowlist.
+        // Step 5: Mandatory YouTube/food-delivery/blocked-game blocks & immutable allowlist.
         val app = target as? AccessTarget.App ?: return AccessDecision.Allow()
         if (
             app.packageName in InstalledAppsSnapshotPolicy.youtubePackages ||
-            app.packageName in InstalledAppsSnapshotPolicy.foodDeliveryPackages
+            app.packageName in InstalledAppsSnapshotPolicy.foodDeliveryPackages ||
+            app.packageName in InstalledAppsSnapshotPolicy.blockedGamePackages
         ) {
             return AccessDecision.Deny(DenyReason.MANDATORY_BLOCKED)
         }

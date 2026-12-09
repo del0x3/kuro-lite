@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicLong
 object KuroNightController {
     private const val AUDIT_INTERVAL_MS = 2L * 60L * 1000L
     private val lastAuditMs = AtomicLong(0L)
+    @Volatile private var cachedNightActive: Boolean? = null
     @Volatile private var lastLoggedBrightness: Int = -1
     @Volatile private var lastGrayscaleTamperLogged = false
     @Volatile private var lastExtraDimTamperLogged = false
@@ -27,6 +28,7 @@ object KuroNightController {
         store.saveSnapshotIfAbsent(currentSnapshot)
         val applied = KuroNightDisplayAdapter.applyNightDisplay(context, config)
         store.isNightActive = true
+        cachedNightActive = true
         store.lastActivatedAtMs = System.currentTimeMillis()
         lastLoggedBrightness = -1
         lastGrayscaleTamperLogged = false
@@ -47,6 +49,7 @@ object KuroNightController {
         val snapshot = store.getSavedSnapshot()
         val restored = KuroNightDisplayAdapter.restoreDayDisplay(context, snapshot)
         store.clearSession()
+        cachedNightActive = false
         val eventType = if (trigger == "owner_adb") "night_owner_reset" else "night_restored"
         KuroTelemetry.logEvent(
             context,
@@ -68,12 +71,12 @@ object KuroNightController {
     }
 
     fun auditNightComplianceIfDue(context: Context) {
-        val store = KuroNightStore(context)
-        if (!store.isNightActive) return
-
         val nowMs = System.currentTimeMillis()
         val prev = lastAuditMs.get()
         if (nowMs - prev < AUDIT_INTERVAL_MS) return
+
+        val active = cachedNightActive ?: KuroNightStore(context).isNightActive.also { cachedNightActive = it }
+        if (!active) return
         if (!lastAuditMs.compareAndSet(prev, nowMs)) return
 
         val findings = KuroNightDisplayAdapter.detectOverridesOrTamper(context)

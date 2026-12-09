@@ -175,4 +175,14 @@ class AccessPolicyTest {
             assertTrue((decision as AccessDecision.Deny).reason == DenyReason.SELF_PROTECTION)
         }
     }
+
+    @Test
+    fun deniesBothShadowFightGamesEvenIfPreviouslyInAllowlist() {
+        val games = listOf("com.nekki.shadowfight.shades", "com.nekki.shadowfightarena")
+        for (pkg in games) {
+            val decision = AccessPolicy.evaluate(AccessTarget.App(pkg), allowedApps + pkg, emergencyActive = false)
+            assertTrue("Expected MANDATORY_BLOCKED for $pkg", decision is AccessDecision.Deny)
+            assertTrue((decision as AccessDecision.Deny).reason == DenyReason.MANDATORY_BLOCKED)
+        }
+    }
 }

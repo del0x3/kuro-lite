@@ -15,14 +15,20 @@ class AllowedAppsStore internal constructor(
         InstalledAppsSnapshot(context.packageManager, ownPackageName)::read
     )
 
+    @Volatile private var cachedAllowed: Set<String>? = null
+
     init {
         migrateAndInitialize()
     }
 
-    override fun getAllowedPackages(): Set<String> =
-        preferences.getStringSet(ALLOWED_PACKAGES_KEY, emptySet())
+    override fun getAllowedPackages(): Set<String> {
+        cachedAllowed?.let { return it }
+        val loaded = preferences.getStringSet(ALLOWED_PACKAGES_KEY, emptySet())
             .orEmpty()
             .toSet() + requiredPackages()
+        cachedAllowed = loaded
+        return loaded
+    }
 
     override fun isAllowed(packageName: String): Boolean =
         packageName in getAllowedPackages()
@@ -41,6 +47,7 @@ class AllowedAppsStore internal constructor(
                 .putBoolean(INSTALLED_SNAPSHOT_INITIALIZED_KEY, true)
                 .apply()
         }
+        cachedAllowed = normalized
     }
 
     private fun requiredPackages(): Set<String> = setOf(

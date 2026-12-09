@@ -22,7 +22,8 @@ class AllowedAppsProvider : ContentProvider() {
         val app = context?.applicationContext as? KuroLiteApplication ?: return cursor
         val blockedAlways = InstalledAppsSnapshotPolicy.youtubePackages +
             InstalledAppsSnapshotPolicy.foodDeliveryPackages +
-            InstalledAppsSnapshotPolicy.adultAndNsfwGatewayPackages
+            InstalledAppsSnapshotPolicy.adultAndNsfwGatewayPackages +
+            InstalledAppsSnapshotPolicy.blockedGamePackages
         val allowed = app.container.allowedAppsStore.getAllowedPackages() - blockedAlways
         for (pkg in allowed.sorted()) {
             cursor.addRow(arrayOf(pkg))

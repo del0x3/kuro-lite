@@ -25,6 +25,7 @@ object KuroTelemetry {
     private const val INTEGRITY_INTERVAL_MS = 3L * 60L * 1000L
     private const val IMPULSE_WINDOW_MS = 60_000L
     private const val IMPULSE_THRESHOLD = 3
+    private const val SUMMARY_THROTTLE_MS = 30_000L
     private const val EXPECTED_HOME_PACKAGE = "com.kuro.launcher"
 
     private val writer = Executors.newSingleThreadExecutor { r ->
@@ -49,6 +50,7 @@ object KuroTelemetry {
     private var activePkgDuringEmergency: Boolean = false
 
     private var lastUnlockAtMs: Long = 0L
+    private var lastSummaryWrittenAtMs: Long = 0L
     private val recentBlockedTimestampsMs = ArrayDeque<Long>()
     private var lastImpulseBurstLoggedAtMs: Long = 0L
 
@@ -71,7 +73,10 @@ object KuroTelemetry {
             val dir = telemetryDir(app)
             hydrateDayIfNeeded(dir, date)
             appendEventInternal(dir, zdt.toLocalDate(), nowMs, date, zdt.toLocalTime().format(timeFormatter), type, detailStrings)
-            writeSummaryInternal(dir, date, nowMs)
+            val highPriority = type.startsWith("alarm_") || type.startsWith("night_") || type.startsWith("emergency_")
+            if (highPriority || nowMs - lastSummaryWrittenAtMs >= SUMMARY_THROTTLE_MS) {
+                writeSummaryInternal(dir, date, nowMs)
+            }
         }
     }
 
@@ -273,7 +278,7 @@ object KuroTelemetry {
             "family.cloudflare-dns.com",
             "family.adguard-dns.com"
         ),
-        authorizedDnsFallback: Boolean = false
+        authorizedDnsFallbackProvider: () -> Boolean = { false }
     ) {
         val nowMs = System.currentTimeMillis()
         val prev = lastIntegrityCheckMs.get()
@@ -292,6 +297,7 @@ object KuroTelemetry {
                 // 1. Private DNS check (allows authorized opportunistic fallback during captive portals)
                 val mode = Settings.Global.getString(app.contentResolver, "private_dns_mode") ?: "null"
                 val spec = Settings.Global.getString(app.contentResolver, "private_dns_specifier") ?: "null"
+                val authorizedDnsFallback = authorizedDnsFallbackProvider()
                 val dnsHealthy = (mode == "hostname" && spec in trustedDnsHosts) ||
                     (mode == "opportunistic" && authorizedDnsFallback)
                 val dnsSnapshot = "$mode:$spec"
@@ -453,6 +459,7 @@ object KuroTelemetry {
                 sessions = cachedSessions
             )
             File(dir, "daily_summary_$date.json").writeText(summary)
+            lastSummaryWrittenAtMs = nowMs
         } catch (_: Exception) {
         }
     }
