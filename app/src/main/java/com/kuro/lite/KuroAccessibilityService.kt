@@ -38,6 +38,20 @@ class KuroAccessibilityService : AccessibilityService() {
     private var lastAlarmBringToFrontAt = 0L
     @Volatile private var pendingAfterUnlock = false
     private var screenReceiverRegistered = false
+    private var packageReceiverRegistered = false
+
+    private val packageReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val pkg = intent.data?.schemeSpecificPart ?: return
+            val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+            val eventType = when (intent.action) {
+                Intent.ACTION_PACKAGE_ADDED -> if (replacing) "package_updated" else "package_installed"
+                Intent.ACTION_PACKAGE_REMOVED -> if (replacing) null else "package_removed"
+                else -> null
+            } ?: return
+            KuroTelemetry.logEvent(context, eventType, mapOf("pkg" to pkg, "replacing" to replacing))
+        }
+    }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -71,17 +85,34 @@ class KuroAccessibilityService : AccessibilityService() {
             ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
             screenReceiverRegistered = true
         }
+        if (!packageReceiverRegistered) {
+            val pkgFilter = IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addDataScheme("package")
+            }
+            ContextCompat.registerReceiver(this, packageReceiver, pkgFilter, ContextCompat.RECEIVER_EXPORTED)
+            packageReceiverRegistered = true
+        }
         KuroTelemetry.logEvent(this, "accessibility_connected")
     }
 
     override fun onDestroy() {
         GuardRuntimeState.setAccessibilityRunning(false)
+        KuroTelemetry.flushActiveSession(this)
         if (screenReceiverRegistered) {
             try {
                 unregisterReceiver(screenReceiver)
             } catch (_: Exception) {
             }
             screenReceiverRegistered = false
+        }
+        if (packageReceiverRegistered) {
+            try {
+                unregisterReceiver(packageReceiver)
+            } catch (_: Exception) {
+            }
+            packageReceiverRegistered = false
         }
         KuroTelemetry.logEvent(this, "accessibility_disconnected")
         serviceScope.cancel()
@@ -174,15 +205,6 @@ class KuroAccessibilityService : AccessibilityService() {
 
         val container = (application as KuroLiteApplication).container
         val emergencyActive = container.emergencyStore.isActive()
-        if (!packageName.isNullOrBlank()) {
-            val afterUnlock = pendingAfterUnlock
-            if (afterUnlock && packageName != this.packageName && !isImePackage(packageName)) {
-                pendingAfterUnlock = false
-                KuroTelemetry.recordForegroundTransition(this, packageName, emergencyActive, justUnlocked = true)
-            } else if (!isImePackage(packageName)) {
-                KuroTelemetry.recordForegroundTransition(this, packageName, emergencyActive, justUnlocked = false)
-            }
-        }
         val decision = AccessPolicy.evaluate(
             target = target,
             allowedApps = container.allowedAppsStore.getAllowedPackages(),
@@ -190,11 +212,31 @@ class KuroAccessibilityService : AccessibilityService() {
         )
 
         if (decision is AccessDecision.Deny) {
-            enforceDeny(target, decision.reason)
+            val afterUnlock = pendingAfterUnlock
+            if (afterUnlock && !isTelemetryIgnoredPackage(packageName)) {
+                pendingAfterUnlock = false
+            }
+            enforceDeny(target, decision.reason, afterUnlock)
+            return
+        }
+
+        if (!packageName.isNullOrBlank() && !isImePackage(packageName)) {
+            if (packageName in LAUNCHER_OR_SHELL_PACKAGES) {
+                KuroTelemetry.endActiveSession(this)
+            } else if (packageName != this.packageName) {
+                val afterUnlock = pendingAfterUnlock
+                if (afterUnlock) {
+                    pendingAfterUnlock = false
+                }
+                KuroTelemetry.recordForegroundTransition(this, packageName, emergencyActive, justUnlocked = afterUnlock)
+            }
         }
     }
 
     override fun onInterrupt() {}
+
+    private fun isTelemetryIgnoredPackage(pkg: String?): Boolean =
+        pkg == null || pkg == this.packageName || pkg in LAUNCHER_OR_SHELL_PACKAGES || isImePackage(pkg)
 
     private fun isImePackage(pkg: String?): Boolean =
         pkg != null && (
@@ -204,7 +246,7 @@ class KuroAccessibilityService : AccessibilityService() {
                 pkg.contains("gboard", ignoreCase = true)
             )
 
-    private fun enforceDeny(target: AccessTarget, reason: DenyReason) {
+    private fun enforceDeny(target: AccessTarget, reason: DenyReason, afterUnlock: Boolean) {
         val targetLabel = when (target) {
             is AccessTarget.App -> target.packageName
             is AccessTarget.Telegram -> "telegram_${target.surface.name.lowercase()}"
@@ -219,7 +261,7 @@ class KuroAccessibilityService : AccessibilityService() {
         if (shouldNotify) {
             lastBlockedTarget = targetLabel
             lastBlockedAt = now
-            KuroTelemetry.recordBlockedAttempt(this, targetLabel, reason.name)
+            KuroTelemetry.recordBlockedAttempt(this, targetLabel, reason.name, afterUnlock)
         }
 
         if (reason == DenyReason.TELEGRAM_CHANNEL_RESTRICTED && target is AccessTarget.Telegram) {
@@ -279,6 +321,11 @@ class KuroAccessibilityService : AccessibilityService() {
         private const val BLOCKED_DEDUP_MS = 1_000L
         private const val ALARM_BRING_TO_FRONT_THROTTLE_MS = 700L
         private const val TELEGRAM_BACK_SETTLE_MS = 250L
+        private val LAUNCHER_OR_SHELL_PACKAGES = setOf(
+            "com.kuro.launcher",
+            "com.sec.android.app.launcher",
+            "com.android.systemui"
+        )
         private const val BASE_EVENT_TYPES =
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                 AccessibilityEvent.TYPE_WINDOWS_CHANGED

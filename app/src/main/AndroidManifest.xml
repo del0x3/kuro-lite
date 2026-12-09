@@ -110,6 +110,16 @@
 
         <receiver
             android:name=".KuroNightRestoreReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.kuro.lite.action.OWNER_RESTORE_DAY" />
+                <action android:name="com.kuro.lite.action.DEBUG_ACTIVATE_NIGHT" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name=".AllowedAppsProvider"
+            android:authorities="com.kuro.lite.allowedapps"
             android:exported="true" />
 
         <receiver

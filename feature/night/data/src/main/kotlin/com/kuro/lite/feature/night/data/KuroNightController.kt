@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicLong
  * Coordinates KURO Night activation, morning restoration, reboot reconciliation, and passive audit.
  */
 object KuroNightController {
-    private const val AUDIT_INTERVAL_MS = 5L * 60L * 1000L
+    private const val AUDIT_INTERVAL_MS = 2L * 60L * 1000L
     private val lastAuditMs = AtomicLong(0L)
     @Volatile private var lastLoggedBrightness: Int = -1
     @Volatile private var lastGrayscaleTamperLogged = false
