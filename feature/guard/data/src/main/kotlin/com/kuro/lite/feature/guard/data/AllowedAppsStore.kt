@@ -45,6 +45,7 @@ class AllowedAppsStore internal constructor(
 
     private fun requiredPackages(): Set<String> = setOf(
         ownPackageName,
+        "com.kuro.launcher",
         "android",
         "com.android.systemui",
         "com.android.permissioncontroller",

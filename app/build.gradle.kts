@@ -19,8 +19,8 @@ android {
         applicationId = "com.kuro.lite"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "2.0.0"
+        versionCode = 11
+        versionName = "2.1.0"
     }
 
     buildFeatures {
@@ -36,6 +36,7 @@ android {
 dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:telemetry"))
 
     implementation(project(":feature:guard:domain"))
     implementation(project(":feature:guard:data"))
@@ -48,6 +49,9 @@ dependencies {
     implementation(project(":feature:ritual:domain"))
     implementation(project(":feature:ritual:data"))
     implementation(project(":feature:ritual:ui"))
+
+    implementation(project(":feature:night:domain"))
+    implementation(project(":feature:night:data"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

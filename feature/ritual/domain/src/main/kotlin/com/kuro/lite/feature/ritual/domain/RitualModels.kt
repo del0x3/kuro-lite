@@ -9,7 +9,7 @@ data class BarcodeRequirement(
 
 object RitualSlots {
     const val DEFAULT_MORNING_HOUR = 8
-    const val DEFAULT_MORNING_MINUTE = 30
+    const val DEFAULT_MORNING_MINUTE = 0
     const val DEFAULT_EVENING_HOUR = 21
     const val DEFAULT_EVENING_MINUTE = 0
 

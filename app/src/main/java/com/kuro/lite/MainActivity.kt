@@ -66,6 +66,7 @@ import com.kuro.lite.core.designsystem.theme.KuroArtwork
 import com.kuro.lite.core.designsystem.theme.KuroColors
 import com.kuro.lite.core.designsystem.theme.KuroTheme
 import com.kuro.lite.core.designsystem.theme.KuroTypography
+import com.kuro.lite.core.telemetry.KuroTelemetry
 import com.kuro.lite.feature.guard.data.GuardRuntimeState
 import com.kuro.lite.feature.guard.ui.EmergencyActiveBanner
 import com.kuro.lite.feature.guard.ui.EmergencyModeDialog
@@ -166,6 +167,7 @@ fun MainScreen(container: KuroAppContainer) {
                 emergencyRemainingMs = emergencyStore.remainingMs()
                 pasteBarcodeMasked = alarmStore.maskedPasteBarcode()
                 shampooBarcodeMasked = alarmStore.maskedShampooBarcode()
+                KuroTelemetry.captureScreenTimeAndSummaryIfDue(context, force = true)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -210,6 +212,7 @@ fun MainScreen(container: KuroAppContainer) {
                         onStopEarly = {
                             emergencyStore.clear()
                             emergencyRemainingMs = 0L
+                            KuroTelemetry.logEvent(context, "emergency_stopped_early")
                         }
                     )
                 }
@@ -357,6 +360,7 @@ fun MainScreen(container: KuroAppContainer) {
                     emergencyStore.activate()
                     emergencyRemainingMs = emergencyStore.remainingMs()
                     showEmergencyDialog = false
+                    KuroTelemetry.logEvent(context, "emergency_activated")
                 }
             )
         }

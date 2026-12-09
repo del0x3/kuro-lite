@@ -18,6 +18,7 @@ import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.kuro.lite.core.telemetry.KuroTelemetry
 import com.kuro.lite.feature.ritual.data.RitualAlarmRuntimeState
 import com.kuro.lite.feature.ritual.data.ToothbrushAlarmScheduler
 import com.kuro.lite.feature.ritual.data.ToothbrushAlarmStore
@@ -27,11 +28,25 @@ class ToothbrushAlarmService : Service() {
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var ringStartedAtMs: Long = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            val slot = RitualAlarmRuntimeState.activeSlot.value ?: ToothbrushAlarmStore(this).activeAlarmSlot
+            val method = intent.getStringExtra(EXTRA_DISMISS_METHOD) ?: "stop_action"
+            val durationSec = if (ringStartedAtMs > 0L) {
+                ((System.currentTimeMillis() - ringStartedAtMs) / 1000L).coerceAtLeast(0L)
+            } else {
+                0L
+            }
+            KuroTelemetry.logEvent(
+                this,
+                "alarm_dismissed",
+                mapOf("slot" to slot, "method" to method, "ringDurationSec" to durationSec)
+            )
+            KuroTelemetry.captureScreenTimeAndSummaryIfDue(this, force = true)
             stopAlarmAndSelf()
             return START_NOT_STICKY
         }
@@ -40,6 +55,11 @@ class ToothbrushAlarmService : Service() {
             ?: ToothbrushAlarmStore(this).activeAlarmSlot
             ?: RitualSlots.SLOT_EVENING
 
+        if (ringStartedAtMs == 0L) {
+            ringStartedAtMs = System.currentTimeMillis()
+            KuroTelemetry.logEvent(this, "alarm_ring_start", mapOf("slot" to slot))
+            KuroTelemetry.captureScreenTimeAndSummaryIfDue(this, force = true)
+        }
         startAlarm(slot)
         return START_STICKY
     }
@@ -212,6 +232,7 @@ class ToothbrushAlarmService : Service() {
     companion object {
         const val ACTION_START = "com.kuro.lite.action.TOOTHBRUSH_ALARM_START"
         const val ACTION_STOP = "com.kuro.lite.action.TOOTHBRUSH_ALARM_STOP"
+        const val EXTRA_DISMISS_METHOD = "dismiss_method"
         private const val CHANNEL_ID = "kuro_toothbrush_alarm"
         private const val NOTIFICATION_ID = 2001
     }

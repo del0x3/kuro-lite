@@ -41,6 +41,8 @@ interface KuroBrowserCallbacks {
     fun onOpenPdf(url: String)
     fun onLaunchFileChooser(intent: Intent)
     fun onFinishActivity()
+    fun onUrlBlocked(rawUrl: String) {}
+    fun onDangerousDownloadBlocked(fileName: String) {}
 }
 
 class KuroWebViewController(
@@ -333,11 +335,14 @@ class KuroWebViewController(
                 is DownloadDecision.DownloadFile -> enqueueSafeDownload(decision, userAgent)
                 is DownloadDecision.Blocked -> when (decision.reason) {
                     DownloadBlockReason.POLICY_BLOCKED -> showBlocked(url)
-                    DownloadBlockReason.DANGEROUS_FILE -> Toast.makeText(
-                        activity,
-                        "Скачивание установочных файлов (APK) заблокировано KURO",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    DownloadBlockReason.DANGEROUS_FILE -> {
+                        callbacks.onDangerousDownloadBlocked(DownloadPolicy.extractFileName(url.orEmpty(), contentDisposition, mimetype))
+                        Toast.makeText(
+                            activity,
+                            "Скачивание установочных файлов (APK) заблокировано KURO",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                     DownloadBlockReason.UNSUPPORTED_SCHEME -> Toast.makeText(
                         activity,
                         "Скачивание этого типа ссылки не поддерживается",
@@ -509,6 +514,7 @@ class KuroWebViewController(
         }
         val label = if (host == null) "Заблокировано" else "Заблокировано: $host"
         callbacks.onHostChanged(label, true)
+        url?.let { callbacks.onUrlBlocked(it) }
         Toast.makeText(activity, "Ссылка заблокирована KURO Lite", Toast.LENGTH_SHORT).show()
     }
 

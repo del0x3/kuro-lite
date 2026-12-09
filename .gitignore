@@ -23,3 +23,6 @@ build/
 # Signing keys
 *.jks
 *.keystore
+
+# Local analytics exports
+analytics-export/

@@ -38,17 +38,20 @@ Write-Host "[2/5] Безопасная установка поверх (adb inst
 & $adb @adbArgs install -r $apkPath
 if ($LASTEXITCODE -ne 0) { throw "Не удалось установить APK." }
 
-Write-Host "[3/5] Выдача runtime-разрешений..." -ForegroundColor Cyan
+Write-Host "[3/5] Выдача runtime и защищённых разрешений (UsageStats, Night Display)..." -ForegroundColor Cyan
 $permissions = @(
     "android.permission.CAMERA",
     "android.permission.RECORD_AUDIO",
     "android.permission.ACCESS_FINE_LOCATION",
     "android.permission.ACCESS_COARSE_LOCATION",
-    "android.permission.POST_NOTIFICATIONS"
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.WRITE_SECURE_SETTINGS"
 )
 foreach ($perm in $permissions) {
     & $adb @adbArgs shell pm grant com.kuro.lite $perm 2>$null | Out-Null
 }
+& $adb @adbArgs shell appops set com.kuro.lite GET_USAGE_STATS allow
+& $adb @adbArgs shell appops set com.kuro.lite WRITE_SETTINGS allow
 
 Write-Host "[4/5] Активация AccessibilityService (сохраняя остальные службы)..." -ForegroundColor Cyan
 $targetService = "com.kuro.lite/com.kuro.lite.KuroAccessibilityService"

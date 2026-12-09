@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.kuro.lite.core.designsystem.theme.KuroTheme
+import com.kuro.lite.core.telemetry.KuroTelemetry
 import com.kuro.lite.feature.browser.ui.BrowserScreen
 import com.kuro.lite.feature.browser.ui.KuroBrowserCallbacks
 import com.kuro.lite.feature.browser.ui.KuroWebViewController
@@ -84,6 +85,18 @@ class KuroLinkBrowserActivity : ComponentActivity() {
 
                 override fun onFinishActivity() {
                     finish()
+                }
+
+                override fun onUrlBlocked(rawUrl: String) {
+                    KuroTelemetry.recordBrowserBlocked(this@KuroLinkBrowserActivity, rawUrl)
+                }
+
+                override fun onDangerousDownloadBlocked(fileName: String) {
+                    KuroTelemetry.recordDownloadBlocked(
+                        this@KuroLinkBrowserActivity,
+                        fileName,
+                        "DANGEROUS_FILE"
+                    )
                 }
             }
         )

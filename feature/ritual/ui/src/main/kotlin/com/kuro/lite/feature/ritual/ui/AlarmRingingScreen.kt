@@ -83,7 +83,8 @@ fun AlarmRingingScreen(
     hasCamera: Boolean,
     isDismissed: () -> Boolean,
     onBindFirstPaste: (String) -> Unit,
-    onDismiss: () -> Unit
+    onScanEvent: (String) -> Unit = {},
+    onDismiss: (method: String) -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
@@ -220,7 +221,7 @@ fun AlarmRingingScreen(
                                         onBindFirstPaste(code)
                                         mainHandler.post {
                                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onDismiss()
+                                            onDismiss("barcode_first_bind")
                                         }
                                         return@BarcodeScannerPreview
                                     }
@@ -237,7 +238,8 @@ fun AlarmRingingScreen(
                                                 wrongBarcodeText = null
                                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 if (nextRemaining == null) {
-                                                    onDismiss()
+                                                    val method = if (requirements.size >= 2) "barcode_double" else "barcode_paste"
+                                                    onDismiss(method)
                                                 } else {
                                                     progressBanner =
                                                         "✓ ${matched.label} засчитано! Теперь отсканируй: ${nextRemaining.label} (${nextRemaining.masked})"
@@ -246,6 +248,7 @@ fun AlarmRingingScreen(
                                         } else if (now - lastAcceptedAt > 1500L) {
                                             val nextRemaining = requirements.firstOrNull { it.id !in completedIds }
                                             if (nextRemaining != null) {
+                                                onScanEvent("alarm_duplicate_barcode")
                                                 mainHandler.post {
                                                     wrongBarcodeText =
                                                         "${matched.label} уже отсканировано — теперь нужен ${nextRemaining.label}"
@@ -255,6 +258,7 @@ fun AlarmRingingScreen(
                                     } else {
                                         val nextRemaining = requirements.firstOrNull { it.id !in completedIds }
                                         if (nextRemaining != null) {
+                                            onScanEvent("alarm_wrong_barcode")
                                             mainHandler.post {
                                                 wrongBarcodeText =
                                                     "Другой штрихкод ($code) — нужен ${nextRemaining.label}"
@@ -404,11 +408,12 @@ fun AlarmRingingScreen(
                                         answerInput = ""
                                         mathError = false
                                         if (problemIndex + 1 >= problems.size) {
-                                            onDismiss()
+                                            onDismiss("math_fallback")
                                         } else {
                                             problemIndex += 1
                                         }
                                     } else {
+                                        onScanEvent("alarm_math_wrong")
                                         mathError = true
                                     }
                                 },

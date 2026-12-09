@@ -2,9 +2,14 @@ package com.kuro.lite
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
+import androidx.core.content.ContextCompat
+import com.kuro.lite.core.telemetry.KuroTelemetry
 import com.kuro.lite.feature.guard.data.AccessibilityTreeExtractor
 import com.kuro.lite.feature.guard.data.GuardRuntimeState
 import com.kuro.lite.feature.guard.domain.AccessDecision
@@ -15,6 +20,7 @@ import com.kuro.lite.feature.guard.domain.AccessTargetResolver
 import com.kuro.lite.feature.guard.domain.DenyReason
 import com.kuro.lite.feature.guard.domain.TelegramSurface
 import com.kuro.lite.feature.guard.domain.TelegramUiClassifier
+import com.kuro.lite.feature.night.data.KuroNightController
 import com.kuro.lite.feature.ritual.data.RitualAlarmRuntimeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +36,24 @@ class KuroAccessibilityService : AccessibilityService() {
     private var lastBlockedTarget: String? = null
     private var lastBlockedAt = 0L
     private var lastAlarmBringToFrontAt = 0L
+    @Volatile private var pendingAfterUnlock = false
+    private var screenReceiverRegistered = false
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_ON -> KuroTelemetry.recordScreenEvent(context, "screen_on")
+                Intent.ACTION_USER_PRESENT -> {
+                    pendingAfterUnlock = true
+                    KuroTelemetry.recordScreenEvent(context, "user_present")
+                }
+                Intent.ACTION_SCREEN_OFF -> {
+                    pendingAfterUnlock = false
+                    KuroTelemetry.recordScreenEvent(context, "screen_off")
+                }
+            }
+        }
+    }
 
     override fun onServiceConnected() {
         targetResolver = AccessTargetResolver(
@@ -38,15 +62,36 @@ class KuroAccessibilityService : AccessibilityService() {
         )
         updateEventSubscription(includeSettingsContent = false)
         GuardRuntimeState.setAccessibilityRunning(true)
+        if (!screenReceiverRegistered) {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            }
+            ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+            screenReceiverRegistered = true
+        }
+        KuroTelemetry.logEvent(this, "accessibility_connected")
     }
 
     override fun onDestroy() {
         GuardRuntimeState.setAccessibilityRunning(false)
+        if (screenReceiverRegistered) {
+            try {
+                unregisterReceiver(screenReceiver)
+            } catch (_: Exception) {
+            }
+            screenReceiverRegistered = false
+        }
+        KuroTelemetry.logEvent(this, "accessibility_disconnected")
         serviceScope.cancel()
         super.onDestroy()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        KuroTelemetry.captureScreenTimeAndSummaryIfDue(this)
+        KuroTelemetry.checkSystemIntegrityIfDue(this)
+        KuroNightController.auditNightComplianceIfDue(this)
         val eventPackageName = event.packageName?.toString()
         if (RitualAlarmRuntimeState.isRinging.value) {
             val activePkg = rootInActiveWindow?.packageName?.toString()
@@ -128,10 +173,20 @@ class KuroAccessibilityService : AccessibilityService() {
         } ?: return
 
         val container = (application as KuroLiteApplication).container
+        val emergencyActive = container.emergencyStore.isActive()
+        if (!packageName.isNullOrBlank()) {
+            val afterUnlock = pendingAfterUnlock
+            if (afterUnlock && packageName != this.packageName && !isImePackage(packageName)) {
+                pendingAfterUnlock = false
+                KuroTelemetry.recordForegroundTransition(this, packageName, emergencyActive, justUnlocked = true)
+            } else if (!isImePackage(packageName)) {
+                KuroTelemetry.recordForegroundTransition(this, packageName, emergencyActive, justUnlocked = false)
+            }
+        }
         val decision = AccessPolicy.evaluate(
             target = target,
             allowedApps = container.allowedAppsStore.getAllowedPackages(),
-            emergencyActive = container.emergencyStore.isActive()
+            emergencyActive = emergencyActive
         )
 
         if (decision is AccessDecision.Deny) {
@@ -164,6 +219,7 @@ class KuroAccessibilityService : AccessibilityService() {
         if (shouldNotify) {
             lastBlockedTarget = targetLabel
             lastBlockedAt = now
+            KuroTelemetry.recordBlockedAttempt(this, targetLabel, reason.name)
         }
 
         if (reason == DenyReason.TELEGRAM_CHANNEL_RESTRICTED && target is AccessTarget.Telegram) {

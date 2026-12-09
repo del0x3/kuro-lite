@@ -19,6 +19,7 @@ include(
     ":app",
     ":core:domain",
     ":core:designsystem",
+    ":core:telemetry",
     ":feature:guard:domain",
     ":feature:guard:data",
     ":feature:guard:ui",
@@ -27,5 +28,7 @@ include(
     ":feature:browser:ui",
     ":feature:ritual:domain",
     ":feature:ritual:data",
-    ":feature:ritual:ui"
+    ":feature:ritual:ui",
+    ":feature:night:domain",
+    ":feature:night:data"
 )

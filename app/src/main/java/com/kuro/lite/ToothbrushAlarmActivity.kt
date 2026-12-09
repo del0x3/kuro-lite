@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
 import com.kuro.lite.core.designsystem.theme.KuroTheme
+import com.kuro.lite.core.telemetry.KuroTelemetry
 import com.kuro.lite.feature.ritual.data.RitualAlarmRuntimeState
 import com.kuro.lite.feature.ritual.data.ToothbrushAlarmScheduler
 import com.kuro.lite.feature.ritual.domain.RitualSlots
@@ -56,6 +57,7 @@ class ToothbrushAlarmActivity : ComponentActivity() {
                     hasCamera = hasCamera,
                     isDismissed = { dismissed },
                     onBindFirstPaste = { code -> store.pasteBarcode = code },
+                    onScanEvent = { ev -> KuroTelemetry.logEvent(this@ToothbrushAlarmActivity, ev, mapOf("slot" to slot)) },
                     onDismiss = ::dismissAlarm
                 )
             }
@@ -67,11 +69,12 @@ class ToothbrushAlarmActivity : ComponentActivity() {
         setIntent(intent)
     }
 
-    private fun dismissAlarm() {
+    private fun dismissAlarm(method: String) {
         if (dismissed) return
         dismissed = true
         val stopIntent = Intent(this, ToothbrushAlarmService::class.java).apply {
             action = ToothbrushAlarmService.ACTION_STOP
+            putExtra(ToothbrushAlarmService.EXTRA_DISMISS_METHOD, method)
         }
         startService(stopIntent)
         Toast.makeText(this, "Отлично! Вперёд к умывальнику \uD83E\uDEA5", Toast.LENGTH_SHORT).show()
