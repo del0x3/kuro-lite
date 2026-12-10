@@ -29,3 +29,11 @@ data class TelemetrySessionRecord(
     val afterUnlock: Boolean,
     val duringEmergency: Boolean
 )
+
+data class BrowserVisitRecord(
+    val host: String,
+    val startMs: Long,
+    val endMs: Long,
+    val durationSec: Long,
+    val isPdf: Boolean = false
+)

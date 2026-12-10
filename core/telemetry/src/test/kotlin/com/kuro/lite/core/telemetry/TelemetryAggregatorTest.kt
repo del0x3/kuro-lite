@@ -122,6 +122,16 @@ class TelemetryAggregatorTest {
         )
         assertEquals(screenMap, parsedScreen)
 
+        val visit = BrowserVisitRecord(
+            host = "bank.gov.ua",
+            startMs = 1796850100000L,
+            endMs = 1796850145000L,
+            durationSec = 45L,
+            isPdf = false
+        )
+        val parsedVisit = TelemetryAggregator.parseBrowserVisitLine(TelemetryAggregator.encodeBrowserVisitLine(visit))
+        assertEquals(visit, parsedVisit)
+
         val summary = TelemetryAggregator.buildDailySummaryJson(
             date = "2026-12-09",
             updatedAtMs = 9999L,
@@ -129,11 +139,15 @@ class TelemetryAggregatorTest {
             blockedDay = parsedBlocked,
             events = listOf(event),
             sessions = listOf(session),
+            browserVisits = listOf(visit),
             zoneId = ZoneOffset.UTC
         )
         assertTrue(summary.contains("\"impulseBursts\": 1"))
         assertTrue(summary.contains("\"shortUnder15s\": 1"))
         assertTrue(summary.contains("\"blockedAttempts\": 1"))
         assertTrue(summary.contains("\"preCompletions\": 0"))
+        assertTrue(summary.contains("\"realActiveScreenTimeMin\": 0"))
+        assertTrue(summary.contains("\"totalSiteTimeSec\": 45"))
+        assertTrue(summary.contains("\"bank.gov.ua\": 45"))
     }
 }

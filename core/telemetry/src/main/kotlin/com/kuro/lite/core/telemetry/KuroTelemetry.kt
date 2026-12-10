@@ -42,12 +42,17 @@ object KuroTelemetry {
     private var cachedBlockedDay: BlockedAttemptsDay? = null
     private var cachedEvents = mutableListOf<TelemetryEventRecord>()
     private var cachedSessions = mutableListOf<TelemetrySessionRecord>()
+    private var cachedBrowserVisits = mutableListOf<BrowserVisitRecord>()
     private var cachedScreenTime: Map<String, Long> = emptyMap()
 
     private var activePkg: String? = null
     private var activePkgStartMs: Long = 0L
     private var activePkgAfterUnlock: Boolean = false
     private var activePkgDuringEmergency: Boolean = false
+
+    private var activeBrowserHost: String? = null
+    private var activeBrowserStartMs: Long = 0L
+    private var activeBrowserIsPdf: Boolean = false
 
     private var lastUnlockAtMs: Long = 0L
     private var lastSummaryWrittenAtMs: Long = 0L
@@ -159,6 +164,57 @@ object KuroTelemetry {
 
     fun recordDownloadBlocked(context: Context, fileName: String, reason: String) {
         logEvent(context, "download_blocked", mapOf("file" to fileName.take(64), "reason" to reason))
+    }
+
+    fun recordBrowserHostTransition(context: Context, rawHostOrUrl: String, isPdf: Boolean = false) {
+        val host = if (rawHostOrUrl.contains("://")) {
+            TelemetryAggregator.sanitizeHost(rawHostOrUrl)
+        } else {
+            rawHostOrUrl.trim().lowercase().trimEnd('.').ifBlank { "unknown" }
+        }
+        val nowMs = System.currentTimeMillis()
+        val app = context.applicationContext
+        writer.execute {
+            if (activeBrowserHost == host && activeBrowserIsPdf == isPdf) return@execute
+            val dir = telemetryDir(app)
+            val date = Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+            hydrateDayIfNeeded(dir, date)
+            flushBrowserSessionInternal(dir, nowMs)
+            activeBrowserHost = host
+            activeBrowserStartMs = nowMs
+            activeBrowserIsPdf = isPdf
+        }
+    }
+
+    fun flushBrowserSession(context: Context) {
+        val nowMs = System.currentTimeMillis()
+        val app = context.applicationContext
+        writer.execute {
+            val dir = telemetryDir(app)
+            val date = Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+            hydrateDayIfNeeded(dir, date)
+            if (flushBrowserSessionInternal(dir, nowMs)) {
+                writeSummaryInternal(dir, date, nowMs)
+            }
+        }
+    }
+
+    fun getSessionLaunchCounts(context: Context): Map<String, Int> {
+        val app = context.applicationContext
+        return try {
+            val date = LocalDate.now(ZoneId.systemDefault()).toString()
+            val file = File(telemetryDir(app), "sessions_$date.jsonl")
+            if (!file.exists()) return emptyMap()
+            val counts = mutableMapOf<String, Int>()
+            file.forEachLine { line ->
+                TelemetryAggregator.parseSessionLine(line)?.let { s ->
+                    counts[s.pkg] = (counts[s.pkg] ?: 0) + 1
+                }
+            }
+            counts
+        } catch (_: Exception) {
+            emptyMap()
+        }
     }
 
     fun recordScreenEvent(context: Context, screenEvent: String) {
@@ -382,6 +438,13 @@ object KuroTelemetry {
             ?.toMutableList()
             ?: mutableListOf()
 
+        cachedBrowserVisits = File(dir, "browser_visits_$date.jsonl")
+            .takeIf { it.exists() }
+            ?.readLines()
+            ?.mapNotNull(TelemetryAggregator::parseBrowserVisitLine)
+            ?.toMutableList()
+            ?: mutableListOf()
+
         cachedBlockedDay = File(dir, "blocked_attempts_$date.json")
             .takeIf { it.exists() }
             ?.readText()
@@ -447,6 +510,33 @@ object KuroTelemetry {
         }
     }
 
+    private fun flushBrowserSessionInternal(dir: File, nowMs: Long): Boolean {
+        val host = activeBrowserHost ?: return false
+        val start = activeBrowserStartMs
+        val isPdf = activeBrowserIsPdf
+        activeBrowserHost = null
+        activeBrowserStartMs = 0L
+        activeBrowserIsPdf = false
+        if (start <= 0L || nowMs <= start) return false
+        val durationSec = ((nowMs - start) / 1000L).coerceAtLeast(1L)
+
+        return try {
+            val date = Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+            val visit = BrowserVisitRecord(
+                host = host,
+                startMs = start,
+                endMs = nowMs,
+                durationSec = durationSec,
+                isPdf = isPdf
+            )
+            cachedBrowserVisits.add(visit)
+            File(dir, "browser_visits_$date.jsonl").appendText(TelemetryAggregator.encodeBrowserVisitLine(visit) + "\n")
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun writeSummaryInternal(dir: File, date: String, nowMs: Long) {
         try {
             val blocked = cachedBlockedDay?.takeIf { it.date == date } ?: BlockedAttemptsDay(date = date)
@@ -456,7 +546,8 @@ object KuroTelemetry {
                 screenTimeMs = cachedScreenTime,
                 blockedDay = blocked,
                 events = cachedEvents,
-                sessions = cachedSessions
+                sessions = cachedSessions,
+                browserVisits = cachedBrowserVisits
             )
             File(dir, "daily_summary_$date.json").writeText(summary)
             lastSummaryWrittenAtMs = nowMs

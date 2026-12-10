@@ -140,6 +140,14 @@ object TelemetryAggregator {
             "\"duringEmergency\":${session.duringEmergency}}"
     }
 
+    fun encodeBrowserVisitLine(visit: BrowserVisitRecord): String {
+        return "{\"host\":${q(visit.host)}," +
+            "\"startMs\":${visit.startMs}," +
+            "\"endMs\":${visit.endMs}," +
+            "\"durationSec\":${visit.durationSec}," +
+            "\"isPdf\":${visit.isPdf}}"
+    }
+
     fun encodeScreenTimeJson(date: String, updatedAtMs: Long, appsMs: Map<String, Long>): String {
         val sorted = appsMs.entries.filter { it.value > 0L }.sortedByDescending { it.value }
         val sb = StringBuilder()
@@ -190,6 +198,22 @@ object TelemetryAggregator {
         )
     }
 
+    fun parseBrowserVisitLine(line: String): BrowserVisitRecord? {
+        val map = MiniJsonParser.parseObject(line) ?: return null
+        val host = map["host"] as? String ?: return null
+        val startMs = (map["startMs"] as? Number)?.toLong() ?: return null
+        val endMs = (map["endMs"] as? Number)?.toLong() ?: return null
+        val durationSec = (map["durationSec"] as? Number)?.toLong() ?: return null
+        val isPdf = map["isPdf"] as? Boolean ?: false
+        return BrowserVisitRecord(
+            host = host,
+            startMs = startMs,
+            endMs = endMs,
+            durationSec = durationSec,
+            isPdf = isPdf
+        )
+    }
+
     fun parseBlockedAttemptsJson(json: String): BlockedAttemptsDay? {
         val map = MiniJsonParser.parseObject(json) ?: return null
         val date = map["date"] as? String ?: return null
@@ -233,9 +257,11 @@ object TelemetryAggregator {
         blockedDay: BlockedAttemptsDay,
         events: List<TelemetryEventRecord>,
         sessions: List<TelemetrySessionRecord>,
+        browserVisits: List<BrowserVisitRecord> = emptyList(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): String {
         val totalScreenMin = screenTimeMs.values.sum() / 60_000L
+        val realActiveScreenTimeMin = sessions.sumOf { it.durationSec } / 60L
         val topApps = screenTimeMs.entries.filter { it.value > 0L }.sortedByDescending { it.value }.take(10)
 
         val unlockEvents = events.filter { it.type == "user_present" }
@@ -307,11 +333,20 @@ object TelemetryAggregator {
         }
         val tamperCount = tamperBreakdown.values.sum()
 
+        val browserTotalSec = browserVisits.sumOf { it.durationSec }
+        val browserTopSites = mutableMapOf<String, Long>()
+        browserVisits.forEach { v ->
+            browserTopSites[v.host] = (browserTopSites[v.host] ?: 0L) + v.durationSec
+        }
+        val browserBlockedCount = events.count { it.type == "browser_blocked" }
+        val browserPdfCount = events.count { it.type == "browser_pdf_opened" } + browserVisits.count { it.isPdf }
+
         val sb = StringBuilder()
         sb.append("{\n")
         sb.append("  \"date\": ").append(q(date)).append(",\n")
         sb.append("  \"updatedAt\": ").append(updatedAtMs).append(",\n")
         sb.append("  \"totalScreenTimeMin\": ").append(totalScreenMin).append(",\n")
+        sb.append("  \"realActiveScreenTimeMin\": ").append(realActiveScreenTimeMin).append(",\n")
         sb.append("  \"unlockCount\": ").append(unlockCount).append(",\n")
         appendIntMap(sb, "unlocksByHour", unlocksByHour.toSortedMap(), trailingComma = true)
         sb.append("  \"blockedAttemptsTotal\": ").append(blockedDay.totalAttempts).append(",\n")
@@ -372,6 +407,21 @@ object TelemetryAggregator {
             sb,
             "topAppsSec",
             nightAppsSec.entries.sortedByDescending { it.value }.take(5).associate { it.toPair() },
+            trailingComma = false,
+            indent = "    "
+        )
+        sb.append("  },\n")
+
+        sb.append("  \"browserStats\": {\n")
+        sb.append("    \"totalSiteTimeSec\": ").append(browserTotalSec).append(",\n")
+        sb.append("    \"totalVisits\": ").append(browserVisits.size).append(",\n")
+        sb.append("    \"uniqueHosts\": ").append(browserTopSites.size).append(",\n")
+        sb.append("    \"blockedRequests\": ").append(browserBlockedCount).append(",\n")
+        sb.append("    \"pdfOpens\": ").append(browserPdfCount).append(",\n")
+        appendLongMap(
+            sb,
+            "topSitesSec",
+            browserTopSites.entries.sortedByDescending { it.value }.take(12).associate { it.toPair() },
             trailingComma = false,
             indent = "    "
         )

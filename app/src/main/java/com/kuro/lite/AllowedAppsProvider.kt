@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import com.kuro.lite.core.telemetry.KuroTelemetry
 import com.kuro.lite.feature.guard.domain.InstalledAppsSnapshotPolicy
 
 class AllowedAppsProvider : ContentProvider() {
@@ -18,13 +19,27 @@ class AllowedAppsProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?
     ): Cursor {
-        val cursor = MatrixCursor(arrayOf("package_name"))
-        val app = context?.applicationContext as? KuroLiteApplication ?: return cursor
+        val app = context?.applicationContext as? KuroLiteApplication
         val blockedAlways = InstalledAppsSnapshotPolicy.youtubePackages +
             InstalledAppsSnapshotPolicy.foodDeliveryPackages +
             InstalledAppsSnapshotPolicy.adultAndNsfwGatewayPackages +
             InstalledAppsSnapshotPolicy.blockedGamePackages
-        val allowed = app.container.allowedAppsStore.getAllowedPackages() - blockedAlways
+        val allowed = app?.container?.allowedAppsStore?.getAllowedPackages().orEmpty() - blockedAlways
+
+        if (uri.lastPathSegment == "top") {
+            val cursor = MatrixCursor(arrayOf("package_name", "launch_count"))
+            if (app == null) return cursor
+            val counts = KuroTelemetry.getSessionLaunchCounts(app)
+            counts.entries
+                .filter { (pkg, count) -> pkg in allowed && count > 0 }
+                .sortedByDescending { it.value }
+                .forEach { (pkg, count) ->
+                    cursor.addRow(arrayOf<Any>(pkg, count))
+                }
+            return cursor
+        }
+
+        val cursor = MatrixCursor(arrayOf("package_name"))
         for (pkg in allowed.sorted()) {
             cursor.addRow(arrayOf(pkg))
         }

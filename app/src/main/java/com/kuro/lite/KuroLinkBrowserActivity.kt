@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.kuro.lite.core.designsystem.theme.KuroTheme
 import com.kuro.lite.core.telemetry.KuroTelemetry
+import com.kuro.lite.core.telemetry.TelemetryAggregator
 import com.kuro.lite.feature.browser.ui.BrowserScreen
 import com.kuro.lite.feature.browser.ui.KuroBrowserCallbacks
 import com.kuro.lite.feature.browser.ui.KuroWebViewController
@@ -61,6 +62,11 @@ class KuroLinkBrowserActivity : ComponentActivity() {
                 override fun onHostChanged(host: String, isBlocked: Boolean) {
                     currentHost = host
                     isBlockedBanner = isBlocked
+                    if (!isBlocked && host.isNotBlank() && host != "KURO Browser") {
+                        KuroTelemetry.recordBrowserHostTransition(this@KuroLinkBrowserActivity, host)
+                    } else if (isBlocked) {
+                        KuroTelemetry.flushBrowserSession(this@KuroLinkBrowserActivity)
+                    }
                 }
 
                 override fun onProgressChanged(progress: Int) {
@@ -73,6 +79,11 @@ class KuroLinkBrowserActivity : ComponentActivity() {
                 }
 
                 override fun onOpenPdf(url: String) {
+                    KuroTelemetry.logEvent(
+                        this@KuroLinkBrowserActivity,
+                        "browser_pdf_opened",
+                        mapOf("host" to TelemetryAggregator.sanitizeHost(url))
+                    )
                     startActivity(
                         Intent(this@KuroLinkBrowserActivity, KuroPdfActivity::class.java)
                             .setData(Uri.parse(url))
@@ -129,10 +140,12 @@ class KuroLinkBrowserActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        KuroTelemetry.flushBrowserSession(this)
         controller.flushCookies()
     }
 
     override fun onDestroy() {
+        KuroTelemetry.flushBrowserSession(this)
         if (::controller.isInitialized) {
             controller.destroy()
         }
