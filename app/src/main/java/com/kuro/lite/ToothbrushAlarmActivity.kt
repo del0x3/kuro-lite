@@ -19,9 +19,11 @@ import com.kuro.lite.feature.ritual.data.RitualAlarmRuntimeState
 import com.kuro.lite.feature.ritual.data.ToothbrushAlarmScheduler
 import com.kuro.lite.feature.ritual.domain.RitualSlots
 import com.kuro.lite.feature.ritual.ui.AlarmRingingScreen
+import java.time.LocalDate
 
 class ToothbrushAlarmActivity : ComponentActivity() {
     private var dismissed = false
+    private var activeSlot: String = RitualSlots.SLOT_EVENING
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -44,6 +46,7 @@ class ToothbrushAlarmActivity : ComponentActivity() {
             ?: RitualAlarmRuntimeState.activeSlot.value
             ?: store.activeAlarmSlot
             ?: RitualSlots.SLOT_EVENING
+        activeSlot = slot
 
         val hasCamera = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
@@ -72,6 +75,11 @@ class ToothbrushAlarmActivity : ComponentActivity() {
     private fun dismissAlarm(method: String) {
         if (dismissed) return
         dismissed = true
+        if (activeSlot == RitualSlots.SLOT_MORNING || activeSlot == RitualSlots.SLOT_EVENING) {
+            val store = (application as KuroLiteApplication).container.toothbrushAlarmStore
+            store.markCompletedForDate(activeSlot, LocalDate.now().toString())
+            ToothbrushAlarmScheduler.rescheduleAll(this)
+        }
         val stopIntent = Intent(this, ToothbrushAlarmService::class.java).apply {
             action = ToothbrushAlarmService.ACTION_STOP
             putExtra(ToothbrushAlarmService.EXTRA_DISMISS_METHOD, method)

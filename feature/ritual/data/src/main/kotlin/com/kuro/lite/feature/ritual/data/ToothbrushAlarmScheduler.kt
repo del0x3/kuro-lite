@@ -26,7 +26,8 @@ object ToothbrushAlarmScheduler {
             triggerAtMs = RitualScheduleCalculator.computeNextTriggerMillis(
                 store.morningHour,
                 store.morningMinute,
-                now
+                now,
+                completedDate = store.morningCompletedDate
             ),
             targets = targets
         )
@@ -37,7 +38,8 @@ object ToothbrushAlarmScheduler {
             triggerAtMs = RitualScheduleCalculator.computeNextTriggerMillis(
                 store.eveningHour,
                 store.eveningMinute,
-                now
+                now,
+                completedDate = store.eveningCompletedDate
             ),
             targets = targets
         )

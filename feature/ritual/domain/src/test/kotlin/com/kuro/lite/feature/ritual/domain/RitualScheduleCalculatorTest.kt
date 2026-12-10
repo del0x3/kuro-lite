@@ -1,6 +1,8 @@
 package com.kuro.lite.feature.ritual.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -65,5 +67,49 @@ class RitualScheduleCalculatorTest {
                 zoneId = zone
             )
         )
+    }
+
+    @Test
+    fun skipsTodayWhenAlreadyPreCompletedForDate() {
+        val zone = ZoneId.of("Europe/Kyiv")
+        val earlyMorning = ZonedDateTime.of(2026, 12, 10, 6, 30, 0, 0, zone)
+        val tomorrow = ZonedDateTime.of(2026, 12, 11, 8, 0, 0, 0, zone)
+
+        val next = RitualScheduleCalculator.computeNextTriggerMillis(
+            hour = 8,
+            minute = 0,
+            nowMillis = earlyMorning.toInstant().toEpochMilli(),
+            completedDate = "2026-12-10",
+            zoneId = zone
+        )
+        assertEquals(tomorrow.toInstant().toEpochMilli(), next)
+
+        val today = ZonedDateTime.of(2026, 12, 10, 8, 0, 0, 0, zone)
+        val withYesterday = RitualScheduleCalculator.computeNextTriggerMillis(
+            hour = 8,
+            minute = 0,
+            nowMillis = earlyMorning.toInstant().toEpochMilli(),
+            completedDate = "2026-12-09",
+            zoneId = zone
+        )
+        assertEquals(today.toInstant().toEpochMilli(), withYesterday)
+    }
+
+    @Test
+    fun validatesPreCompleteWindowForMorningAndEvening() {
+        val zone = ZoneId.of("Europe/Kyiv")
+        val morning630 = ZonedDateTime.of(2026, 12, 10, 6, 30, 0, 0, zone).toInstant().toEpochMilli()
+        val morning0259 = ZonedDateTime.of(2026, 12, 10, 2, 59, 0, 0, zone).toInstant().toEpochMilli()
+        val morning0800 = ZonedDateTime.of(2026, 12, 10, 8, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val evening1945 = ZonedDateTime.of(2026, 12, 10, 19, 45, 0, 0, zone).toInstant().toEpochMilli()
+        val morning0945 = ZonedDateTime.of(2026, 12, 10, 9, 45, 0, 0, zone).toInstant().toEpochMilli()
+
+        assertTrue(RitualScheduleCalculator.canPreCompleteSlot(8, 0, morning630, completedDate = null, zoneId = zone))
+        assertFalse(RitualScheduleCalculator.canPreCompleteSlot(8, 0, morning630, completedDate = "2026-12-10", zoneId = zone))
+        assertFalse(RitualScheduleCalculator.canPreCompleteSlot(8, 0, morning0259, completedDate = null, zoneId = zone))
+        assertFalse(RitualScheduleCalculator.canPreCompleteSlot(8, 0, morning0800, completedDate = null, zoneId = zone))
+
+        assertTrue(RitualScheduleCalculator.canPreCompleteSlot(21, 0, evening1945, completedDate = null, zoneId = zone))
+        assertFalse(RitualScheduleCalculator.canPreCompleteSlot(21, 0, morning0945, completedDate = null, zoneId = zone))
     }
 }

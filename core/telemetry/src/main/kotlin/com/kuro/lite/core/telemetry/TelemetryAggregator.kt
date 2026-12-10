@@ -282,6 +282,7 @@ object TelemetryAggregator {
             it.type in setOf("alarm_wrong_barcode", "alarm_duplicate_barcode", "alarm_math_wrong")
         }
         val alarmRebootResumes = events.count { it.type == "alarm_reboot_resumed" }
+        val alarmPreCompletions = events.count { it.type == "ritual_precompleted" }
 
         val emergencyCount = events.count { it.type == "emergency_activated" }
         val emergencyApps = sessions.filter { it.duringEmergency }.map { it.pkg }.distinct().sorted()
@@ -338,6 +339,7 @@ object TelemetryAggregator {
         sb.append("  \"alarms\": {\n")
         sb.append("    \"rings\": ").append(alarmStarts).append(",\n")
         sb.append("    \"dismissals\": ").append(alarmDismisses.size).append(",\n")
+        sb.append("    \"preCompletions\": ").append(alarmPreCompletions).append(",\n")
         sb.append("    \"wrongAttempts\": ").append(alarmWrongScans).append(",\n")
         sb.append("    \"rebootResumes\": ").append(alarmRebootResumes).append(",\n")
         sb.append("    \"methods\": [")

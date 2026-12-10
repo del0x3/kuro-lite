@@ -51,6 +51,11 @@ class ToothbrushAlarmStoreTest {
         assertFalse(store.hasDoubleMorningScan())
         assertTrue(store.morningEnabled)
         assertTrue(store.eveningEnabled)
+
+        assertFalse(store.isCompletedForDate(RitualSlots.SLOT_MORNING, "2026-12-10"))
+        store.markCompletedForDate(RitualSlots.SLOT_MORNING, "2026-12-10")
+        assertTrue(store.isCompletedForDate(RitualSlots.SLOT_MORNING, "2026-12-10"))
+        assertFalse(store.isCompletedForDate(RitualSlots.SLOT_EVENING, "2026-12-10"))
     }
 
     private class InMemorySharedPreferences : SharedPreferences {

@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +55,8 @@ fun RitualCard(
     controlsEnabled: Boolean,
     onTimeClick: () -> Unit,
     keys: List<RitualKey>,
+    statusLabel: String? = null,
+    preScanAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val formatted = String.format(Locale.US, "%02d:%02d", hour, minute)
@@ -177,6 +181,64 @@ fun RitualCard(
                             )
                         }
                     }
+                }
+            }
+
+            if (statusLabel != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(KuroColors.JadeContainer)
+                        .border(1.dp, KuroColors.Jade.copy(alpha = 0.40f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = KuroColors.Jade,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = statusLabel,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = KuroColors.Jade
+                    )
+                }
+            } else if (preScanAction != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Color(0xC80B0B10))
+                        .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(13.dp))
+                        .clickable(enabled = controlsEnabled, onClick = preScanAction)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.QrCodeScanner,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(9.dp))
+                    Text(
+                        text = "Отметить раньше · скан",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = accentColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = KuroColors.Ash,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }

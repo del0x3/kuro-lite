@@ -134,5 +134,6 @@ class TelemetryAggregatorTest {
         assertTrue(summary.contains("\"impulseBursts\": 1"))
         assertTrue(summary.contains("\"shortUnder15s\": 1"))
         assertTrue(summary.contains("\"blockedAttempts\": 1"))
+        assertTrue(summary.contains("\"preCompletions\": 0"))
     }
 }

@@ -73,10 +73,12 @@ import com.kuro.lite.feature.guard.ui.EmergencyModeDialog
 import com.kuro.lite.feature.guard.ui.GuardSetupControls
 import com.kuro.lite.feature.ritual.data.RitualAlarmRuntimeState
 import com.kuro.lite.feature.ritual.data.ToothbrushAlarmScheduler
+import com.kuro.lite.feature.ritual.domain.RitualScheduleCalculator
 import com.kuro.lite.feature.ritual.domain.RitualSlots
 import com.kuro.lite.feature.ritual.ui.RitualCard
 import com.kuro.lite.feature.ritual.ui.RitualKey
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
 
@@ -125,6 +127,8 @@ fun MainScreen(container: KuroAppContainer) {
     var morningMinute by remember { mutableIntStateOf(alarmStore.morningMinute) }
     var eveningHour by remember { mutableIntStateOf(alarmStore.eveningHour) }
     var eveningMinute by remember { mutableIntStateOf(alarmStore.eveningMinute) }
+    var morningCompletedDate by remember { mutableStateOf(alarmStore.morningCompletedDate) }
+    var eveningCompletedDate by remember { mutableStateOf(alarmStore.eveningCompletedDate) }
 
     var secretTapCount by remember { mutableIntStateOf(0) }
     var lastTapAtMs by remember { mutableLongStateOf(0L) }
@@ -167,6 +171,8 @@ fun MainScreen(container: KuroAppContainer) {
                 emergencyRemainingMs = emergencyStore.remainingMs()
                 pasteBarcodeMasked = alarmStore.maskedPasteBarcode()
                 shampooBarcodeMasked = alarmStore.maskedShampooBarcode()
+                morningCompletedDate = alarmStore.morningCompletedDate
+                eveningCompletedDate = alarmStore.eveningCompletedDate
                 KuroTelemetry.captureScreenTimeAndSummaryIfDue(context, force = true)
             }
         }
@@ -242,6 +248,25 @@ fun MainScreen(container: KuroAppContainer) {
                     }
                 )
 
+                val todayDate = LocalDate.now().toString()
+                val nowMs = System.currentTimeMillis()
+                val morningDoneToday = morningCompletedDate == todayDate
+                val canPreScanMorning = pasteBarcodeMasked != null &&
+                    RitualScheduleCalculator.canPreCompleteSlot(
+                        morningHour,
+                        morningMinute,
+                        nowMs,
+                        morningCompletedDate
+                    )
+                val eveningDoneToday = eveningCompletedDate == todayDate
+                val canPreScanEvening = pasteBarcodeMasked != null &&
+                    RitualScheduleCalculator.canPreCompleteSlot(
+                        eveningHour,
+                        eveningMinute,
+                        nowMs,
+                        eveningCompletedDate
+                    )
+
                 RitualCard(
                     artResId = KuroArtwork.morning,
                     icon = Icons.Rounded.WbTwilight,
@@ -250,6 +275,18 @@ fun MainScreen(container: KuroAppContainer) {
                     hour = morningHour,
                     minute = morningMinute,
                     controlsEnabled = !isRinging,
+                    statusLabel = if (morningDoneToday) "Выполнено · не зазвонит сегодня" else null,
+                    preScanAction = if (canPreScanMorning) {
+                        {
+                            context.startActivity(
+                                Intent(context, RitualPreScanActivity::class.java).apply {
+                                    putExtra(ToothbrushAlarmScheduler.EXTRA_SLOT, RitualSlots.SLOT_MORNING)
+                                }
+                            )
+                        }
+                    } else {
+                        null
+                    },
                     onTimeClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         TimePickerDialog(
@@ -300,6 +337,18 @@ fun MainScreen(container: KuroAppContainer) {
                     hour = eveningHour,
                     minute = eveningMinute,
                     controlsEnabled = !isRinging,
+                    statusLabel = if (eveningDoneToday) "Выполнено · не зазвонит сегодня" else null,
+                    preScanAction = if (canPreScanEvening) {
+                        {
+                            context.startActivity(
+                                Intent(context, RitualPreScanActivity::class.java).apply {
+                                    putExtra(ToothbrushAlarmScheduler.EXTRA_SLOT, RitualSlots.SLOT_EVENING)
+                                }
+                            )
+                        }
+                    } else {
+                        null
+                    },
                     onTimeClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         TimePickerDialog(

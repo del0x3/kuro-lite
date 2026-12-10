@@ -62,6 +62,34 @@ class ToothbrushAlarmStore internal constructor(
             }.commit()
         }
 
+    override var morningCompletedDate: String?
+        get() = readNormalized(KEY_MORNING_COMPLETED_DATE)
+        set(value) {
+            writeNormalized(KEY_MORNING_COMPLETED_DATE, value)
+        }
+
+    override var eveningCompletedDate: String?
+        get() = readNormalized(KEY_EVENING_COMPLETED_DATE)
+        set(value) {
+            writeNormalized(KEY_EVENING_COMPLETED_DATE, value)
+        }
+
+    override fun completedDateForSlot(slot: String): String? = when (slot) {
+        RitualSlots.SLOT_MORNING -> morningCompletedDate
+        RitualSlots.SLOT_EVENING -> eveningCompletedDate
+        else -> null
+    }
+
+    override fun markCompletedForDate(slot: String, date: String) {
+        when (slot) {
+            RitualSlots.SLOT_MORNING -> morningCompletedDate = date
+            RitualSlots.SLOT_EVENING -> eveningCompletedDate = date
+        }
+    }
+
+    override fun isCompletedForDate(slot: String, date: String): Boolean =
+        completedDateForSlot(slot) == date
+
     override fun maskedPasteBarcode(): String? = RitualPolicy.formatMasked(pasteBarcode)
 
     override fun maskedShampooBarcode(): String? = RitualPolicy.formatMasked(shampooBarcode)
@@ -94,5 +122,7 @@ class ToothbrushAlarmStore internal constructor(
         private const val KEY_MORNING_BARCODE_VALUE = "morning_barcode_value"
         private const val KEY_EVENING_BARCODE_VALUE = "evening_barcode_value"
         private const val KEY_ACTIVE_SLOT = "active_alarm_slot"
+        private const val KEY_MORNING_COMPLETED_DATE = "morning_completed_date"
+        private const val KEY_EVENING_COMPLETED_DATE = "evening_completed_date"
     }
 }

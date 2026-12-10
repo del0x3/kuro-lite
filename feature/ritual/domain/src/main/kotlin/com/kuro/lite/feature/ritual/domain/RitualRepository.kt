@@ -8,6 +8,11 @@ interface RitualRepository {
     var pasteBarcode: String?
     var shampooBarcode: String?
     var activeAlarmSlot: String?
+    var morningCompletedDate: String?
+    var eveningCompletedDate: String?
+    fun completedDateForSlot(slot: String): String?
+    fun markCompletedForDate(slot: String, date: String)
+    fun isCompletedForDate(slot: String, date: String): Boolean
     fun maskedPasteBarcode(): String?
     fun maskedShampooBarcode(): String?
     fun hasDoubleMorningScan(): Boolean
