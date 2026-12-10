@@ -6,6 +6,7 @@ import java.time.ZonedDateTime
 
 object RitualScheduleCalculator {
     const val PRE_COMPLETE_WINDOW_MINUTES = 300L
+    val REMINDER_LEAD_MINUTES = listOf(10, 5)
 
     fun computeNextTriggerMillis(
         hour: Int,
@@ -44,5 +45,14 @@ object RitualScheduleCalculator {
             .withNano(0)
         val windowStart = target.minusMinutes(PRE_COMPLETE_WINDOW_MINUTES)
         return now.isBefore(target) && !now.isBefore(windowStart)
+    }
+
+    fun computeReminderTriggerMillis(
+        alarmTriggerAtMs: Long,
+        leadMinutes: Int,
+        nowMillis: Long
+    ): Long? {
+        val candidate = alarmTriggerAtMs - leadMinutes.coerceAtLeast(1) * 60_000L
+        return candidate.takeIf { it > nowMillis }
     }
 }

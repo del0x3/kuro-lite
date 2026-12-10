@@ -47,6 +47,7 @@ class ToothbrushAlarmActivity : ComponentActivity() {
             ?: store.activeAlarmSlot
             ?: RitualSlots.SLOT_EVENING
         activeSlot = slot
+        RitualReminderReceiver.cancelNotification(this, slot)
 
         val hasCamera = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED

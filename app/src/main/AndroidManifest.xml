@@ -105,6 +105,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".RitualReminderReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".KuroNightReceiver"
             android:exported="false" />
 

@@ -2,6 +2,7 @@ package com.kuro.lite.feature.ritual.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
@@ -111,5 +112,28 @@ class RitualScheduleCalculatorTest {
 
         assertTrue(RitualScheduleCalculator.canPreCompleteSlot(21, 0, evening1945, completedDate = null, zoneId = zone))
         assertFalse(RitualScheduleCalculator.canPreCompleteSlot(21, 0, morning0945, completedDate = null, zoneId = zone))
+    }
+
+    @Test
+    fun computesReminderTriggerMillisOnlyWhenInFuture() {
+        val zone = ZoneId.of("Europe/Kyiv")
+        val alarmAt0800 = ZonedDateTime.of(2026, 12, 10, 8, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val at0740 = ZonedDateTime.of(2026, 12, 10, 7, 40, 0, 0, zone).toInstant().toEpochMilli()
+        val at0753 = ZonedDateTime.of(2026, 12, 10, 7, 53, 0, 0, zone).toInstant().toEpochMilli()
+
+        assertEquals(
+            alarmAt0800 - 10 * 60_000L,
+            RitualScheduleCalculator.computeReminderTriggerMillis(alarmAt0800, 10, at0740)
+        )
+        assertEquals(
+            alarmAt0800 - 5 * 60_000L,
+            RitualScheduleCalculator.computeReminderTriggerMillis(alarmAt0800, 5, at0740)
+        )
+
+        assertNull(RitualScheduleCalculator.computeReminderTriggerMillis(alarmAt0800, 10, at0753))
+        assertEquals(
+            alarmAt0800 - 5 * 60_000L,
+            RitualScheduleCalculator.computeReminderTriggerMillis(alarmAt0800, 5, at0753)
+        )
     }
 }

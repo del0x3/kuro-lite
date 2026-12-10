@@ -69,6 +69,7 @@ class RitualPreScanActivity : ComponentActivity() {
                     onCompleted = {
                         val today = LocalDate.now().toString()
                         store.markCompletedForDate(slot, today)
+                        RitualReminderReceiver.cancelNotification(this@RitualPreScanActivity, slot)
                         ToothbrushAlarmScheduler.rescheduleAll(this@RitualPreScanActivity)
                         KuroTelemetry.logEvent(
                             this@RitualPreScanActivity,
