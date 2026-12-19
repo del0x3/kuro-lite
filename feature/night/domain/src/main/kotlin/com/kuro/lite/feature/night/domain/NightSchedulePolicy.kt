@@ -41,6 +41,14 @@ object NightSchedulePolicy {
         return candidate.toInstant().toEpochMilli()
     }
 
+    /** True when manual changes (auto-brightness on, or level above the night level) must be rolled back. */
+    fun shouldRevertBrightness(
+        brightnessMode: Int,
+        brightness: Int,
+        config: NightConfig = NightConfig()
+    ): Boolean =
+        brightnessMode != 0 || brightness > clampSafeNightBrightness(config.nightBrightness)
+
     fun clampSafeNightBrightness(value: Int): Int = value.coerceIn(1, 255)
 
     fun clampSafeExtraDimLevel(value: Int): Int = value.coerceIn(10, 85)

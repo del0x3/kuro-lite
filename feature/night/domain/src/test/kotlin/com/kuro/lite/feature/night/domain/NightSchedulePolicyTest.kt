@@ -43,4 +43,13 @@ class NightSchedulePolicyTest {
         assertEquals(85, NightSchedulePolicy.clampSafeExtraDimLevel(100))
         assertEquals(10, NightSchedulePolicy.clampSafeExtraDimLevel(0))
     }
+
+    @Test
+    fun revertsManualBrightnessRaiseAndAutoBrightnessDuringNight() {
+        val cfg = NightConfig(nightBrightness = 1)
+        assertFalse(NightSchedulePolicy.shouldRevertBrightness(0, 1, cfg))
+        assertTrue(NightSchedulePolicy.shouldRevertBrightness(0, 200, cfg))
+        assertTrue(NightSchedulePolicy.shouldRevertBrightness(0, 2, cfg))
+        assertTrue(NightSchedulePolicy.shouldRevertBrightness(1, 1, cfg))
+    }
 }

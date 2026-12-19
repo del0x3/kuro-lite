@@ -57,6 +57,24 @@ object KuroNightDisplayAdapter {
         return ok
     }
 
+    /**
+     * Rolls back a manual brightness increase / auto-brightness during night.
+     * Returns the overridden brightness when a rollback happened, otherwise null.
+     */
+    fun enforceNightBrightness(context: Context, config: NightConfig = NightConfig()): Int? {
+        val cr = context.contentResolver
+        val mode = readSystemInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 0)
+        val brightness = readSystemInt(cr, Settings.System.SCREEN_BRIGHTNESS, 1)
+        if (!NightSchedulePolicy.shouldRevertBrightness(mode, brightness, config)) return null
+        writeSystemInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 0)
+        writeSystemInt(
+            cr,
+            Settings.System.SCREEN_BRIGHTNESS,
+            NightSchedulePolicy.clampSafeNightBrightness(config.nightBrightness)
+        )
+        return brightness
+    }
+
     fun restoreDayDisplay(context: Context, snapshot: DisplaySnapshot?): Boolean {
         val cr = context.contentResolver
         val target = snapshot ?: DisplaySnapshot(

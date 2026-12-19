@@ -12,7 +12,9 @@ import java.util.concurrent.atomic.AtomicLong
  */
 object KuroNightController {
     private const val AUDIT_INTERVAL_MS = 2L * 60L * 1000L
+    private const val BRIGHTNESS_ENFORCE_INTERVAL_MS = 1_500L
     private val lastAuditMs = AtomicLong(0L)
+    private val lastEnforceMs = AtomicLong(0L)
     @Volatile private var cachedNightActive: Boolean? = null
     @Volatile private var lastLoggedBrightness: Int = -1
     @Volatile private var lastGrayscaleTamperLogged = false
@@ -70,25 +72,18 @@ object KuroNightController {
         }
     }
 
-    fun auditNightComplianceIfDue(context: Context) {
+    fun auditNightComplianceIfDue(context: Context, config: NightConfig = NightConfig()) {
         val nowMs = System.currentTimeMillis()
-        val prev = lastAuditMs.get()
-        if (nowMs - prev < AUDIT_INTERVAL_MS) return
-
         val active = cachedNightActive ?: KuroNightStore(context).isNightActive.also { cachedNightActive = it }
         if (!active) return
+
+        enforceBrightnessIfDue(context, nowMs, config)
+
+        val prev = lastAuditMs.get()
+        if (nowMs - prev < AUDIT_INTERVAL_MS) return
         if (!lastAuditMs.compareAndSet(prev, nowMs)) return
 
         val findings = KuroNightDisplayAdapter.detectOverridesOrTamper(context)
-        val bright = findings.brightnessOverride
-        if (bright != null && bright != lastLoggedBrightness) {
-            lastLoggedBrightness = bright
-            KuroTelemetry.logEvent(
-                context,
-                "night_temp_brightness_override",
-                mapOf("brightness" to bright)
-            )
-        }
         if (findings.grayscaleTampered && !lastGrayscaleTamperLogged) {
             lastGrayscaleTamperLogged = true
             KuroTelemetry.logEvent(
@@ -103,6 +98,21 @@ object KuroNightController {
                 context,
                 "night_manual_tamper",
                 mapOf("setting" to "extra_dim_disabled")
+            )
+        }
+    }
+
+    private fun enforceBrightnessIfDue(context: Context, nowMs: Long, config: NightConfig) {
+        val prev = lastEnforceMs.get()
+        if (nowMs - prev < BRIGHTNESS_ENFORCE_INTERVAL_MS) return
+        if (!lastEnforceMs.compareAndSet(prev, nowMs)) return
+        val overridden = KuroNightDisplayAdapter.enforceNightBrightness(context, config) ?: return
+        if (overridden != lastLoggedBrightness) {
+            lastLoggedBrightness = overridden
+            KuroTelemetry.logEvent(
+                context,
+                "night_brightness_reverted",
+                mapOf("brightness" to overridden)
             )
         }
     }

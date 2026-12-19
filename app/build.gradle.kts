@@ -19,8 +19,8 @@ android {
         applicationId = "com.kuro.lite"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20
-        versionName = "2.4.4"
+        versionCode = 21
+        versionName = "2.4.5"
     }
 
     buildFeatures {
