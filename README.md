@@ -13,7 +13,7 @@
 ![Compose](https://img.shields.io/badge/Compose%20BOM-2026.12.00-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)
 ![API](https://img.shields.io/badge/Android-API%2026--36-2EB872?style=flat-square)
 ![Architecture](https://img.shields.io/badge/Модули-17%20(DAG)-D93829?style=flat-square)
-![Tests](https://img.shields.io/badge/Тесты-41%20passed-2EB872?style=flat-square)
+![Tests](https://img.shields.io/badge/Тесты-66%20passed-2EB872?style=flat-square)
 ![License](https://img.shields.io/badge/Лицензия-MIT-A09D96?style=flat-square)
 
 [Быстрый старт](#-быстрый-старт) · [Интерфейс](#-интерфейс) · [Защита и функции](#-возможности-и-уровни-защиты) · [Архитектура](#-микромодульная-архитектура-монолита) · [Тесты](#-тестирование-и-качество) · [Управление](#-управление-защитой-и-обновления)
@@ -208,7 +208,7 @@ flowchart TD
 
 ## 🧪 Тестирование и качество
 
-Все **41 тест в 13 тест-сьютах** запускаются на локальной JVM (включая интеграционные HTTP-тесты редиректов, cookie и PDF на локальном `com.sun.net.httpserver.HttpServer`) с **0 предупреждений компилятора**:
+Все **66 тестов в 17 тест-сьютах** запускаются на локальной JVM (включая интеграционные HTTP-тесты редиректов, cookie и PDF на локальном `com.sun.net.httpserver.HttpServer`) с **0 предупреждений компилятора**:
 
 ```powershell
 # Полный прогон тестов всех модулей + сборка APK (Windows)
@@ -216,23 +216,27 @@ flowchart TD
 ```
 
 <details>
-<summary>Таблица покрытия по 13 тест-сьютам (`41 тест · 0 failures · 0 skipped`)</summary>
+<summary>Таблица покрытия по 17 тест-сьютам (`66 тестов · 0 failures · 0 skipped`)</summary>
 
 | Модуль | Сьют | Тесты | Проверяемые сценарии |
 | :--- | :--- | :---: | :--- |
 | `:core:domain` | `AlarmMathChallengeTest` | 1 | Диапазоны множителей `13..29 × 6..9` и проверка ответа |
-| `:feature:guard:domain` | `AccessPolicyTest` | 7 | Белый список, Telegram, самозащита, границы Emergency Mode |
+| `:core:telemetry` | `TelemetryAggregatorTest` | 4 | Агрегация событий, сессий и экранного времени |
+| `:feature:guard:domain` | `AccessPolicyTest` | 9 | Белый список, Telegram, самозащита, Emergency Mode, блок игр (Shades) и разрешённый Shadow Fight 4 |
 | `:feature:guard:domain` | `AccessTargetResolverTest` | 3 | `PackageInstaller`, `PermissionController` (роль vs камера), DNS, Secure Folder |
 | `:feature:guard:domain` | `TelegramUiClassifierTest` | 3 | Личные чаты, «Избранное», каналы, `Posts`/`Apps`/`Додатки`, `WebView` |
 | `:feature:guard:domain` | `InstalledAppsSnapshotPolicyTest` | 1 | Исключение браузеров, Tor, YouTube, доставки, NSFW и Secure Folder |
 | `:feature:guard:data` | `EmergencyStoreTest` | 1 | Таймер 5 минут, ручная остановка, сброс при откате часов |
 | `:feature:guard:data` | `RemovalCooldownStoreTest` | 2 | 24 ч ожидание снятия прав администратора, 48 ч окно, сброс при откате часов |
-| `:feature:browser:domain` | `BrowserPolicyTest` | 7 | Банки UA/OAuth/AI, `/recaptcha`, `/maps`, кириллица, LAN IP, обходы NSFW |
+| `:feature:browser:domain` | `BrowserPolicyTest` | 8 | Банки UA/OAuth/AI, `/recaptcha`, `/maps`, кириллица, LAN IP, обходы NSFW |
 | `:feature:browser:domain` | `DownloadPolicyTest` | 5 | PDF-роутинг, `UTF-8` имена, безопасные файлы, жёсткий блок `.apk`/`.exe` |
 | `:feature:browser:domain` | `RedirectPolicyTest` | 2 | Относительные/абсолютные редиректы, пробелы, кириллица, сохранение `%XX` |
 | `:feature:browser:data` | `PdfAndRedirectIntegrationTest` | 5 | Реальный `HttpServer`: `302→307`, cookies, блок QR→adult/YT, HTML/размер, `PdfRenderSizing` |
-| `:feature:ritual:domain` | `RitualScheduleCalculatorTest` | 3 | Будущий слот сегодня, перенос на завтра, полночь, клампинг границ |
+| `:feature:ritual:domain` | `RitualScheduleCalculatorTest` | 6 | Слоты сегодня/завтра, полночь, клампинг границ, напоминания за 10 и 5 минут |
 | `:feature:ritual:data` | `ToothbrushAlarmStoreTest` | 1 | Миграция `barcode_value`, двойной утренний скан, защита от дубля паста=шампунь |
+| `:feature:night:domain` | `NightSchedulePolicyTest` | 7 | Окно 21:00–08:00, границы, откат яркости, самовосстановление пропущенных будильников, защита от отката часов |
+| `:feature:night:data` | `KuroNightStoreTest` | 1 | Снимок дневных настроек и сброс сессии |
+| `:feature:network:domain` | `KuroDnsPolicyTest` | 7 | Выбор Private DNS, резерв и откат в captive-сетях |
 
 </details>
 
