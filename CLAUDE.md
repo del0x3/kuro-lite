@@ -22,7 +22,7 @@ There is no lint/detekt/ktlint setup. CONTRIBUTING requires 0 test failures and 
 
 ## Architecture
 
-Layered modular monolith with an acyclic module graph (17 Gradle modules, see `ARCHITECTURE.md` for diagrams; its mermaid graph shows only the original guard/browser/ritual modules). Contexts: `guard`, `browser`, `ritual`, `night`, `network`, each split into `domain` / `data` / `ui` as applicable.
+Layered modular monolith with an acyclic module graph (17 Gradle modules, see `ARCHITECTURE.md` for diagrams; the mermaid graph covers all 17 modules). Contexts: `guard`, `browser`, `ritual`, `night`, `network`, each split into `domain` / `data` / `ui` as applicable.
 
 Invariants to preserve:
 - **No feature→feature dependencies.** Features are wired together only in `:app`, via the hand-written DI container `KuroAppContainer` (created once in `KuroLiteApplication.onCreate()`). Shared logic goes in `:core:domain`, shared UI in `:core:designsystem`.

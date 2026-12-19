@@ -12,6 +12,7 @@ flowchart TD
 
     cd[":core:domain<br/>Pure JVM"]
     cds[":core:designsystem<br/>Android Library + Compose"]
+    ct[":core:telemetry<br/>Android Library"]
 
     gd[":feature:guard:domain<br/>Pure JVM"]
     gdata[":feature:guard:data<br/>Android Library"]
@@ -25,17 +26,18 @@ flowchart TD
     rdata[":feature:ritual:data<br/>Android Library"]
     rui[":feature:ritual:ui<br/>Android Library + CameraX/ML Kit"]
 
-    app --> cd
-    app --> cds
-    app --> gd
-    app --> gdata
-    app --> gui
-    app --> bd
-    app --> bdata
-    app --> bui
-    app --> rd
-    app --> rdata
-    app --> rui
+    nd[":feature:night:domain<br/>Pure JVM"]
+    ndata[":feature:night:data<br/>Android Library"]
+
+    wd[":feature:network:domain<br/>Pure JVM"]
+    wdata[":feature:network:data<br/>Android Library"]
+
+    app --> cd & cds & ct
+    app --> gd & gdata & gui
+    app --> bd & bdata & bui
+    app --> rd & rdata & rui
+    app --> nd & ndata
+    app --> wd & wdata
 
     gdata --> gd
     gui --> gd
@@ -52,6 +54,11 @@ flowchart TD
     rui --> rd
     rui --> cd
     rui --> cds
+
+    ndata --> nd
+    ndata --> ct
+    wdata --> wd
+    wdata --> ct
 ```
 
 ---
