@@ -33,7 +33,7 @@ class OwnerRemovalReceiver : BroadcastReceiver() {
             }
             is RemovalDecision.Requested -> {
                 KuroTelemetry.logEvent(context, "removal_requested", mapOf("unlockAtMs" to decision.unlockAtMs))
-                showStatus(context, "KURO Lite: запрос принят. Повторите команду для снятия прав.")
+                showStatus(context, "KURO Lite: запрос принят. Повторите через 24 ч.")
             }
             is RemovalDecision.Waiting -> {
                 KuroTelemetry.logEvent(context, "removal_waiting", mapOf("remainingMs" to decision.remainingMs))

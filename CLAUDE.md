@@ -33,7 +33,7 @@ Invariants to preserve:
 Key flows spanning several files:
 - **Accessibility shield:** `KuroAccessibilityService` (`:app`) → `AccessibilityTreeExtractor` (guard:data) → `AccessTargetResolver`/`TelegramUiClassifier` → `AccessPolicy.evaluate` (guard:domain) → `AccessDecision.Deny` triggers BACK/HOME. While an alarm is ringing (`RitualAlarmRuntimeState.isRinging`) it only permits its own screen, IME and the permission controller.
 - **Browser pipeline:** incoming intent → `KuroLinkBrowserActivity` → `KuroWebViewController` → `BrowserPolicy`/`DownloadPolicy`/`RedirectPolicy` (browser:domain; blocklist at `kuro/browser-blocked-domains.txt`, verified present in the APK by CI). PDFs go through `PdfDownloader`, which re-checks policy on every redirect (max 5).
-- **Removal guard:** `RemovalCooldownStore` implements two-step Device Admin removal. The working tree currently sets `COOLDOWN_MS = 0` (v2.4.1, uncommitted) — owner-chosen, not a bug.
+- **Removal guard:** `RemovalCooldownStore` enforces a 24h cooldown (48h confirm window) before Device Admin removal; `OwnerRemovalReceiver` is gated by `android.permission.DUMP` so only adb/system can trigger it. Do not weaken either — a protection app must not make its own removal easy.
 
 ## Conventions
 
