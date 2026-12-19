@@ -119,7 +119,6 @@ object InstalledAppsSnapshotPolicy {
         "com.nekki.shadowfight",
         "com.nekki.shadowfight2",
         "com.nekki.shadowfight3",
-        "com.nekki.shadowfightarena",
         "com.nekki.shadowfight.shades"
     )
 

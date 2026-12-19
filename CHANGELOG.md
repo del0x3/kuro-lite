@@ -1,5 +1,8 @@
 # История изменений (Changelog)
 
+## v2.4.3 — Shadow Fight 4 разблокирован
+- `com.nekki.shadowfightarena` убран из `blockedGamePackages`; `Shadow Fight Shades` и остальные игры серии по-прежнему заблокированы.
+
 ## v2.4.2 — Утренний будильник по умолчанию в 10:00
 - `RitualSlots.DEFAULT_MORNING_HOUR` = 10 (было 8); сохранённое пользователем время не затрагивается.
 
