@@ -1,5 +1,8 @@
 # История изменений (Changelog)
 
+## v2.4.4 — Защита Night
+- `KuroNightRestoreReceiver` защищён разрешением `android.permission.DUMP`: сторонние приложения больше не могут отключить Night.
+
 ## v2.4.3 — Shadow Fight 4 разблокирован
 - `com.nekki.shadowfightarena` убран из `blockedGamePackages`; `Shadow Fight Shades` и остальные игры серии по-прежнему заблокированы.
 
