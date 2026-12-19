@@ -21,13 +21,6 @@ class RemovalCooldownStoreTest {
         assertTrue(first is RemovalDecision.Requested)
         assertEquals(now + RemovalCooldownStore.COOLDOWN_MS, (first as RemovalDecision.Requested).unlockAtMs)
 
-        now += 2L * 60L * 60L * 1000L
-        val retry = store.handleRemovalRequest()
-        assertTrue(retry is RemovalDecision.Waiting)
-        assertEquals(22L * 60L * 60L * 1000L, (retry as RemovalDecision.Waiting).remainingMs)
-        assertEquals(22L * 60L * 60L * 1000L, store.statusRemainingMs())
-
-        now += 22L * 60L * 60L * 1000L
         assertEquals(0L, store.statusRemainingMs())
         val approved = store.handleRemovalRequest()
         assertEquals(RemovalDecision.Approved, approved)
@@ -47,7 +40,7 @@ class RemovalCooldownStoreTest {
         val store = RemovalCooldownStore(InMemorySharedPreferences()) { now }
 
         store.handleRemovalRequest()
-        assertEquals(RemovalCooldownStore.COOLDOWN_MS, store.statusRemainingMs())
+        assertEquals(0L, store.statusRemainingMs())
 
         store.cancelRequest()
         assertNull(store.statusRemainingMs())

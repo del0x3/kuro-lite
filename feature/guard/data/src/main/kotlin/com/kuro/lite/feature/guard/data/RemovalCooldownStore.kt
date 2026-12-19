@@ -6,7 +6,7 @@ import com.kuro.lite.feature.guard.domain.RemovalCooldownRepository
 import com.kuro.lite.feature.guard.domain.RemovalDecision
 
 /**
- * Enforces a 24-hour cooldown window before Device Admin removal can proceed.
+ * Two-step Device Admin removal: first request registers, second one approves (owner-set cooldown is 0).
  */
 class RemovalCooldownStore internal constructor(
     private val preferences: SharedPreferences,
@@ -63,7 +63,7 @@ class RemovalCooldownStore internal constructor(
     companion object {
         private const val PREFERENCES_NAME = "removal_guard"
         private const val REMOVAL_REQUESTED_AT_MS_KEY = "removal_requested_at_ms"
-        const val COOLDOWN_MS = 24L * 60L * 60L * 1000L
+        const val COOLDOWN_MS = 0L
         const val WINDOW_MS = 48L * 60L * 60L * 1000L
     }
 }

@@ -1,5 +1,9 @@
 # История изменений (Changelog)
 
+## v2.4.1 — Двухшаговое снятие прав администратора
+- `RemovalCooldownStore`: кулдаун снятия `DeviceAdmin` задан владельцем равным `0`; первая команда регистрирует запрос, вторая (в окне 48 ч) одобряет снятие. Тесты обновлены.
+- Актуализированы подсказка в `OwnerRemovalReceiver` и раздел README про снятие прав.
+
 ## v2.0.0 — Микромодульный монолит (12 модулей)
 - Полная декомпозиция приложения на слои (`:core:domain`, `:core:designsystem`, `:feature:guard:*`, `:feature:browser:*`, `:feature:ritual:*`, `:app`) со строгим DAG и ручным Composition Root `KuroAppContainer`.
 - Единый источник правил браузера в classpath (`kuro/browser-blocked-domains.txt`) для runtime и Pure-JVM тестов.

@@ -226,7 +226,7 @@ flowchart TD
 | `:feature:guard:domain` | `TelegramUiClassifierTest` | 3 | Личные чаты, «Избранное», каналы, `Posts`/`Apps`/`Додатки`, `WebView` |
 | `:feature:guard:domain` | `InstalledAppsSnapshotPolicyTest` | 1 | Исключение браузеров, Tor, YouTube, доставки, NSFW и Secure Folder |
 | `:feature:guard:data` | `EmergencyStoreTest` | 1 | Таймер 5 минут, ручная остановка, сброс при откате часов |
-| `:feature:guard:data` | `RemovalCooldownStoreTest` | 2 | 24 ч ожидание снятия прав администратора, 48 ч окно, сброс при откате часов |
+| `:feature:guard:data` | `RemovalCooldownStoreTest` | 2 | двухшаговое снятие прав администратора (кулдаун 0), 48 ч окно, сброс при откате часов |
 | `:feature:browser:domain` | `BrowserPolicyTest` | 7 | Банки UA/OAuth/AI, `/recaptcha`, `/maps`, кириллица, LAN IP, обходы NSFW |
 | `:feature:browser:domain` | `DownloadPolicyTest` | 5 | PDF-роутинг, `UTF-8` имена, безопасные файлы, жёсткий блок `.apk`/`.exe` |
 | `:feature:browser:domain` | `RedirectPolicyTest` | 2 | Относительные/абсолютные редиректы, пробелы, кириллица, сохранение `%XX` |
@@ -247,9 +247,9 @@ flowchart TD
   ```bash
   adb install -r app/build/outputs/apk/debug/app-debug.apk
   ```
-- **24-часовой запрос на снятие прав `DeviceAdmin` (`OwnerRemovalReceiver`):**
+- **Двухшаговое снятие прав `DeviceAdmin` (`OwnerRemovalReceiver`):**
   ```bash
-  # Запрос старта 24-часового таймера (через 24 ч повторная команда снимает админа)
+  # Первая команда регистрирует запрос, повторная (в течение 48 ч) снимает админа
   adb shell am broadcast -n com.kuro.lite/com.kuro.lite.OwnerRemovalReceiver
 
   # Отменить активный запрос на снятие
