@@ -52,4 +52,33 @@ class NightSchedulePolicyTest {
         assertTrue(NightSchedulePolicy.shouldRevertBrightness(0, 2, cfg))
         assertTrue(NightSchedulePolicy.shouldRevertBrightness(1, 1, cfg))
     }
+
+    private val zone = ZoneId.of("Europe/Kyiv")
+    private fun at(day: Int, h: Int, m: Int) =
+        ZonedDateTime.of(2026, 12, day, h, m, 0, 0, zone).toInstant().toEpochMilli()
+
+    @Test
+    fun reconcileRestoresWhenDayStartedButNightStillActive() {
+        assertEquals(NightAction.RESTORE, NightSchedulePolicy.reconcileAction(at(20, 8, 1), true, at(19, 21, 0), zoneId = zone))
+        assertEquals(NightAction.NONE, NightSchedulePolicy.reconcileAction(at(20, 12, 0), false, at(19, 21, 0), zoneId = zone))
+    }
+
+    @Test
+    fun reconcileActivatesMissedNightOnlyOncePerWindow() {
+        assertEquals(NightAction.ACTIVATE, NightSchedulePolicy.reconcileAction(at(19, 22, 0), false, at(18, 21, 0), zoneId = zone))
+        assertEquals(NightAction.ACTIVATE, NightSchedulePolicy.reconcileAction(at(20, 3, 0), false, at(18, 21, 0), zoneId = zone))
+        assertEquals(NightAction.NONE, NightSchedulePolicy.reconcileAction(at(20, 3, 0), false, at(19, 21, 5), zoneId = zone))
+        assertEquals(NightAction.NONE, NightSchedulePolicy.reconcileAction(at(19, 22, 0), true, at(19, 21, 0), zoneId = zone))
+    }
+
+    @Test
+    fun reconcileKeepsOwnerResetWithRealDeviceValues() {
+        val action = NightSchedulePolicy.reconcileAction(
+            nowMillis = 1797714091116L,
+            isActive = false,
+            lastActivatedAtMs = 1797714077071L,
+            zoneId = ZoneId.of("Europe/Kiev")
+        )
+        assertEquals(NightAction.NONE, action)
+    }
 }

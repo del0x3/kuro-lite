@@ -122,6 +122,10 @@ object InstalledAppsSnapshotPolicy {
         "com.nekki.shadowfight.shades"
     )
 
+    /** Packages that must never be allowed, regardless of snapshot or allowlist. */
+    val alwaysBlockedPackages: Set<String>
+        get() = youtubePackages + foodDeliveryPackages + adultAndNsfwGatewayPackages + blockedGamePackages
+
     fun browserPackages(
         declaredBrowserPackages: Set<String>,
         launchablePackages: Set<String>,

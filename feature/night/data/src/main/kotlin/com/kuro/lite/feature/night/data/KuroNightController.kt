@@ -2,9 +2,9 @@ package com.kuro.lite.feature.night.data
 
 import android.content.Context
 import com.kuro.lite.core.telemetry.KuroTelemetry
+import com.kuro.lite.feature.night.domain.NightAction
 import com.kuro.lite.feature.night.domain.NightConfig
 import com.kuro.lite.feature.night.domain.NightSchedulePolicy
-import java.time.LocalTime
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -15,6 +15,7 @@ object KuroNightController {
     private const val BRIGHTNESS_ENFORCE_INTERVAL_MS = 1_500L
     private val lastAuditMs = AtomicLong(0L)
     private val lastEnforceMs = AtomicLong(0L)
+    private val lastReconcileMs = AtomicLong(0L)
     @Volatile private var cachedNightActive: Boolean? = null
     @Volatile private var lastLoggedBrightness: Int = -1
     @Volatile private var lastGrayscaleTamperLogged = false
@@ -47,6 +48,7 @@ object KuroNightController {
         context: Context,
         trigger: String = "schedule"
     ): Boolean {
+        cachedNightActive = false
         val store = KuroNightStore(context)
         val snapshot = store.getSavedSnapshot()
         val restored = KuroNightDisplayAdapter.restoreDayDisplay(context, snapshot)
@@ -61,19 +63,15 @@ object KuroNightController {
         return restored
     }
 
+    /** Boot/time-change reconciliation; same policy as periodic reconcile, so an owner reset is respected. */
     fun reconcileOnBoot(context: Context, config: NightConfig = NightConfig()) {
-        val now = LocalTime.now()
-        val inNight = NightSchedulePolicy.isWithinNightWindow(now.hour, now.minute, config)
-        val store = KuroNightStore(context)
-        if (inNight) {
-            activateNight(context, trigger = "boot_reconcile", config = config)
-        } else if (store.isNightActive) {
-            restoreDay(context, trigger = "boot_reconcile")
-        }
+        reconcileNow(context, config)
     }
 
     fun auditNightComplianceIfDue(context: Context, config: NightConfig = NightConfig()) {
         val nowMs = System.currentTimeMillis()
+        reconcileIfDue(context, nowMs, config)
+
         val active = cachedNightActive ?: KuroNightStore(context).isNightActive.also { cachedNightActive = it }
         if (!active) return
 
@@ -100,6 +98,25 @@ object KuroNightController {
                 mapOf("setting" to "extra_dim_disabled")
             )
         }
+    }
+
+    /** Self-heals a missed NIGHT_ACTIVATE / NIGHT_RESTORE alarm (e.g. cancelled by force-stop). */
+    fun reconcileNow(context: Context, config: NightConfig = NightConfig()) {
+        val store = KuroNightStore(context)
+        when (NightSchedulePolicy.reconcileAction(
+            System.currentTimeMillis(), store.isNightActive, store.lastActivatedAtMs, config
+        )) {
+            NightAction.ACTIVATE -> activateNight(context, trigger = "reconcile", config = config)
+            NightAction.RESTORE -> restoreDay(context, trigger = "reconcile")
+            NightAction.NONE -> Unit
+        }
+    }
+
+    private fun reconcileIfDue(context: Context, nowMs: Long, config: NightConfig) {
+        val prev = lastReconcileMs.get()
+        if (nowMs - prev < AUDIT_INTERVAL_MS) return
+        if (!lastReconcileMs.compareAndSet(prev, nowMs)) return
+        reconcileNow(context, config)
     }
 
     private fun enforceBrightnessIfDue(context: Context, nowMs: Long, config: NightConfig) {

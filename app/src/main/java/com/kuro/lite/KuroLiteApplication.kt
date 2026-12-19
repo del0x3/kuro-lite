@@ -1,6 +1,7 @@
 package com.kuro.lite
 
 import android.app.Application
+import com.kuro.lite.feature.night.data.KuroNightController
 import com.kuro.lite.feature.night.data.KuroNightScheduler
 import com.kuro.lite.feature.ritual.data.ToothbrushAlarmScheduler
 
@@ -13,5 +14,6 @@ class KuroLiteApplication : Application() {
         container = KuroAppContainer(this)
         ToothbrushAlarmScheduler.rescheduleAll(this)
         KuroNightScheduler.rescheduleAll(this)
+        KuroNightController.reconcileNow(this)
     }
 }

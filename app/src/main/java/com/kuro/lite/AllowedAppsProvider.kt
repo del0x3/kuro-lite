@@ -20,11 +20,8 @@ class AllowedAppsProvider : ContentProvider() {
         sortOrder: String?
     ): Cursor {
         val app = context?.applicationContext as? KuroLiteApplication
-        val blockedAlways = InstalledAppsSnapshotPolicy.youtubePackages +
-            InstalledAppsSnapshotPolicy.foodDeliveryPackages +
-            InstalledAppsSnapshotPolicy.adultAndNsfwGatewayPackages +
-            InstalledAppsSnapshotPolicy.blockedGamePackages
-        val allowed = app?.container?.allowedAppsStore?.getAllowedPackages().orEmpty() - blockedAlways
+        val allowed = app?.container?.allowedAppsStore?.getAllowedPackages().orEmpty() -
+            InstalledAppsSnapshotPolicy.alwaysBlockedPackages
 
         if (uri.lastPathSegment == "top") {
             val cursor = MatrixCursor(arrayOf("package_name", "launch_count"))
