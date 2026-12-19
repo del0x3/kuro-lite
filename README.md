@@ -221,7 +221,7 @@ flowchart TD
 | Модуль | Сьют | Тесты | Проверяемые сценарии |
 | :--- | :--- | :---: | :--- |
 | `:core:domain` | `AlarmMathChallengeTest` | 1 | Диапазоны множителей `13..29 × 6..9` и проверка ответа |
-| `:core:telemetry` | `TelemetryAggregatorTest` | 4 | Агрегация событий, сессий и экранного времени |
+| `:core:telemetry` | `TelemetryAggregatorTest` | 4 | Очистка хостов от query/учётных данных, почасовая агрегация блокировок, дневная сводка (разблокировки, будильники, Night, tamper), JSON/JSONL round-trip |
 | `:feature:guard:domain` | `AccessPolicyTest` | 9 | Белый список, Telegram, самозащита, Emergency Mode, блок игр (Shades) и разрешённый Shadow Fight 4 |
 | `:feature:guard:domain` | `AccessTargetResolverTest` | 3 | `PackageInstaller`, `PermissionController` (роль vs камера), DNS, Secure Folder |
 | `:feature:guard:domain` | `TelegramUiClassifierTest` | 3 | Личные чаты, «Избранное», каналы, `Posts`/`Apps`/`Додатки`, `WebView` |
@@ -232,11 +232,11 @@ flowchart TD
 | `:feature:browser:domain` | `DownloadPolicyTest` | 5 | PDF-роутинг, `UTF-8` имена, безопасные файлы, жёсткий блок `.apk`/`.exe` |
 | `:feature:browser:domain` | `RedirectPolicyTest` | 2 | Относительные/абсолютные редиректы, пробелы, кириллица, сохранение `%XX` |
 | `:feature:browser:data` | `PdfAndRedirectIntegrationTest` | 5 | Реальный `HttpServer`: `302→307`, cookies, блок QR→adult/YT, HTML/размер, `PdfRenderSizing` |
-| `:feature:ritual:domain` | `RitualScheduleCalculatorTest` | 6 | Слоты сегодня/завтра, полночь, клампинг границ, напоминания за 10 и 5 минут |
+| `:feature:ritual:domain` | `RitualScheduleCalculatorTest` | 6 | Слот сегодня/завтра, полночь и клампинг, пропуск при досрочном скане, окно досрочного скана, напоминания только в будущем |
 | `:feature:ritual:data` | `ToothbrushAlarmStoreTest` | 1 | Миграция `barcode_value`, двойной утренний скан, защита от дубля паста=шампунь |
 | `:feature:night:domain` | `NightSchedulePolicyTest` | 7 | Окно 21:00–08:00, границы, откат яркости, самовосстановление пропущенных будильников, защита от отката часов |
 | `:feature:night:data` | `KuroNightStoreTest` | 1 | Снимок дневных настроек и сброс сессии |
-| `:feature:network:domain` | `KuroDnsPolicyTest` | 7 | Выбор Private DNS, резерв и откат в captive-сетях |
+| `:feature:network:domain` | `KuroDnsPolicyTest` | 7 | Откат на opportunistic при captive-портале и сломанном Private DNS, повторная проба в новой сети, без циклов на Wi-Fi с закрытым 853, порядок провайдеров CleanBrowsing → Cloudflare → AdGuard |
 
 </details>
 
