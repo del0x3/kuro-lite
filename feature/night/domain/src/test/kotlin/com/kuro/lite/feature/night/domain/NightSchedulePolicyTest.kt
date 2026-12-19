@@ -81,4 +81,12 @@ class NightSchedulePolicyTest {
         )
         assertEquals(NightAction.NONE, action)
     }
+
+    @Test
+    fun reconcileIgnoresActivationTimestampFromTheFuture() {
+        assertEquals(
+            NightAction.ACTIVATE,
+            NightSchedulePolicy.reconcileAction(at(19, 22, 0), false, at(25, 22, 0), zoneId = zone)
+        )
+    }
 }

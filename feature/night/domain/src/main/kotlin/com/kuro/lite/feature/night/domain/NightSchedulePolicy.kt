@@ -74,7 +74,9 @@ object NightSchedulePolicy {
             .withSecond(0)
             .withNano(0)
         if (windowStart.isAfter(now)) windowStart = windowStart.minusDays(1)
-        return if (lastActivatedAtMs < windowStart.toInstant().toEpochMilli()) NightAction.ACTIVATE else NightAction.NONE
+        // A timestamp from the future (clock rolled back) must not suppress activation.
+        val lastActivated = if (lastActivatedAtMs > nowMillis) 0L else lastActivatedAtMs
+        return if (lastActivated < windowStart.toInstant().toEpochMilli()) NightAction.ACTIVATE else NightAction.NONE
     }
 
     fun clampSafeNightBrightness(value: Int): Int = value.coerceIn(1, 255)
