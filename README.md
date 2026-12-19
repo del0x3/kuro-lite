@@ -5,14 +5,14 @@
 # KURO Lite
 
 **Автономный Android-щит фокуса, безопасный браузер, PDF-ридер и жёсткий будильник по штрихкоду**  
-*12-модульный монолит в эстетике Neo-Sumi-e на Kotlin 2.5 · Jetpack Compose · CameraX · ML Kit*
+*17-модульный монолит в эстетике Neo-Sumi-e на Kotlin 2.5 · Jetpack Compose · CameraX · ML Kit*
 
 [![CI](https://github.com/del0x3/kuro-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/del0x3/kuro-lite/actions/workflows/ci.yml)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
 ![AGP](https://img.shields.io/badge/AGP-9.5.3-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![Compose](https://img.shields.io/badge/Compose%20BOM-2026.12.00-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)
 ![API](https://img.shields.io/badge/Android-API%2026--36-2EB872?style=flat-square)
-![Architecture](https://img.shields.io/badge/Модули-12%20(DAG)-D93829?style=flat-square)
+![Architecture](https://img.shields.io/badge/Модули-17%20(DAG)-D93829?style=flat-square)
 ![Tests](https://img.shields.io/badge/Тесты-41%20passed-2EB872?style=flat-square)
 ![License](https://img.shields.io/badge/Лицензия-MIT-A09D96?style=flat-square)
 
@@ -154,7 +154,7 @@ adb shell settings put global private_dns_specifier adult-filter-dns.cleanbrowsi
 
 ## 🏛 Микромодульная архитектура монолита
 
-Приложение разделено на **12 Gradle-модулей** со строгим ациклическим графом зависимостей (**DAG**). Фича-модули полностью изолированы друг от друга (`guard`, `browser`, `ritual` не знают друг о друге), а чистая бизнес-логика вынесена в **5 Pure-JVM модулей** без единого импорта `android.*`.
+Приложение разделено на **17 Gradle-модулей** со строгим ациклическим графом зависимостей (**DAG**). Фича-модули полностью изолированы друг от друга (`guard`, `browser`, `ritual` не знают друг о друге), а чистая бизнес-логика вынесена в **7 Pure-JVM модулей** без единого импорта `android.*`.
 
 ```mermaid
 flowchart TD

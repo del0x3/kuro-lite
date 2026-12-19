@@ -1,6 +1,6 @@
 # Архитектура KURO Lite (Микромодульный монолит)
 
-`KURO Lite` построен как **12-модульный слоистый микромодульный монолит** со строгим ациклическим графом зависимостей (**DAG**), изоляцией ограниченных контекстов (`guard`, `browser`, `ritual`), чистыми JVM-ядрами и тонкой оболочкой `:app`, сохраняющей 100% бинарную и конфигурационную совместимость при обновлении поверх установленной версии.
+`KURO Lite` построен как **17-модульный слоистый микромодульный монолит** со строгим ациклическим графом зависимостей (**DAG**), изоляцией ограниченных контекстов (`guard`, `browser`, `ritual`, `night`, `network`), чистыми JVM-ядрами и тонкой оболочкой `:app`, сохраняющей 100% бинарную и конфигурационную совместимость при обновлении поверх установленной версии.
 
 ---
 
@@ -135,7 +135,7 @@ sequenceDiagram
 
 ---
 
-## Состав 12 модулей и DI-композиция
+## Состав 17 модулей и DI-композиция
 
 - **Ручной DI (`KuroAppContainer`):** [KuroAppContainer.kt](app/src/main/java/com/kuro/lite/KuroAppContainer.kt) создаётся один раз в `KuroLiteApplication.onCreate()` и связывает репозитории (`AllowedAppsStore`, `EmergencyStore`, `RemovalCooldownStore`, `ToothbrushAlarmStore`), политику браузера (`BrowserPolicyLoader.loadDefault()`) и проверку `isAppAllowed(pkg)` через `AccessPolicy`.
 - **Точки входа `:app`:** в `app/src/main/java/com/kuro/lite/` находятся исключительно `KuroLiteApplication`, `KuroAppContainer`, `MainActivity`, `KuroAccessibilityService`, `KuroDeviceAdminReceiver`, `OwnerRemovalReceiver`, `KuroLinkBrowserActivity`, `KuroPdfActivity`, `ToothbrushAlarmService`, `ToothbrushAlarmReceiver`, `ToothbrushBootReceiver`, `ToothbrushAlarmActivity`, `BarcodeEnrollActivity`.
@@ -153,4 +153,9 @@ sequenceDiagram
 | `:feature:ritual:domain` | `com.kuro.lite.feature.ritual.domain` | `BarcodeRequirement`, `RitualSlots`, `RitualPolicy`, `RitualScheduleCalculator`, `RitualRepository` |
 | `:feature:ritual:data` | `com.kuro.lite.feature.ritual.data` | `ToothbrushAlarmStore`, `RitualAlarmTargets`, `ToothbrushAlarmScheduler`, `RitualAlarmRuntimeState` |
 | `:feature:ritual:ui` | `com.kuro.lite.feature.ritual.ui` | `BarcodeScannerPreview`, `RitualCard`, `BarcodeEnrollScreen`, `AlarmRingingScreen` |
+| `:core:telemetry` | `com.kuro.lite.core.telemetry` | `KuroTelemetry`, `TelemetryAggregator`, `TelemetryModels` (локальная телеметрия; Android Library) |
+| `:feature:night:domain` | `com.kuro.lite.feature.night.domain` | `NightModels`, `NightSchedulePolicy` (Pure JVM) |
+| `:feature:night:data` | `com.kuro.lite.feature.night.data` | `KuroNightController`, `KuroNightDisplayAdapter`, `KuroNightScheduler`, `KuroNightStore` |
+| `:feature:network:domain` | `com.kuro.lite.feature.network.domain` | `KuroDnsPolicy` (Pure JVM) |
+| `:feature:network:data` | `com.kuro.lite.feature.network.data` | `KuroNetworkController` |
 | `:app` | `com.kuro.lite` | `KuroAppContainer` + 12 компонентов Android Manifest |

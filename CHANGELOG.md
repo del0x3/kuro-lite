@@ -7,6 +7,24 @@
 - Возвращён 24-часовой кулдаун снятия `DeviceAdmin` (`RemovalCooldownStore`), окно подтверждения 48 ч.
 - `OwnerRemovalReceiver` защищён разрешением `android.permission.DUMP`: отправлять broadcast снятия прав могут только `adb shell` и система, но не сторонние приложения.
 
+## v2.4.0 — Телеметрия KURO Browser
+- Телеметрия сайтов и времени пребывания в браузере, `realActiveScreenTimeMin`, провайдер топ-приложений.
+
+## v2.3.1 — Предупреждения перед будильником
+- Уведомления за 10 и 5 минут до будильника с мгновенным действием «Сканировать».
+
+## v2.3.0 — Досрочное завершение ритуала
+- Ранний скан пропускает сегодняшний будильник.
+
+## v2.2.1 — Без лагов жестов
+- Устранены лаги жестов `AccessibilityService`; игры Shadow Fight заблокированы навсегда. Добавлен единый `scripts/update-kuro-os.ps1`.
+
+## v2.2.0 — KURO Adaptive Network
+- Устойчивость к captive-порталам и DoT, поддержка captive-порталов в браузере и guard (`:feature:network:*`).
+
+## v2.1.0 — KURO Night и локальная телеметрия
+- Модуль `:feature:night:*` (ночной режим, восстановление в 08:00), локальная телеметрия `:core:telemetry`, `AllowedAppsProvider`, whitelist `com.kuro.launcher`.
+
 ## v2.0.0 — Микромодульный монолит (12 модулей)
 - Полная декомпозиция приложения на слои (`:core:domain`, `:core:designsystem`, `:feature:guard:*`, `:feature:browser:*`, `:feature:ritual:*`, `:app`) со строгим DAG и ручным Composition Root `KuroAppContainer`.
 - Единый источник правил браузера в classpath (`kuro/browser-blocked-domains.txt`) для runtime и Pure-JVM тестов.
