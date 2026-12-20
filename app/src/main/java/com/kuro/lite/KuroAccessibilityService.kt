@@ -6,6 +6,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -25,9 +27,11 @@ import com.kuro.lite.feature.night.data.KuroNightController
 import com.kuro.lite.feature.ritual.data.RitualAlarmRuntimeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class KuroAccessibilityService : AccessibilityService() {
@@ -40,7 +44,39 @@ class KuroAccessibilityService : AccessibilityService() {
     @Volatile private var pendingAfterUnlock = false
     private var screenReceiverRegistered = false
     private var packageReceiverRegistered = false
+    private var contextReceiverRegistered = false
+    private var heartbeatJob: Job? = null
     private var currentIncludeContent: Boolean? = null
+    private var lastSettingsProbeCategory: String? = null
+    private var lastSettingsProbeAt = 0L
+
+    private val contextReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100)?.takeIf { it > 0 } ?: 100
+            val pct = if (level >= 0) ((level * 100) / scale).coerceIn(0, 100) else -1
+            when (intent.action) {
+                Intent.ACTION_POWER_CONNECTED ->
+                    KuroTelemetry.logEvent(context, "charging_start", mapOf("batteryPct" to pct), source = "l1")
+                Intent.ACTION_POWER_DISCONNECTED ->
+                    KuroTelemetry.logEvent(context, "charging_stop", mapOf("batteryPct" to pct), source = "l1")
+                Intent.ACTION_AIRPLANE_MODE_CHANGED -> {
+                    val state = intent.getBooleanExtra("state", false)
+                    KuroTelemetry.logEvent(context, "airplane_mode", mapOf("airplane" to if (state) "1" else "0"), source = "l1")
+                }
+                PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> {
+                    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    KuroTelemetry.logEvent(
+                        context,
+                        "power_save_changed",
+                        mapOf("powerSave" to (pm?.isPowerSaveMode == true).toString(), "batteryPct" to pct),
+                        source = "l1"
+                    )
+                }
+            }
+        }
+    }
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -52,6 +88,9 @@ class KuroAccessibilityService : AccessibilityService() {
                 else -> null
             } ?: return
             KuroTelemetry.logEvent(context, eventType, mapOf("pkg" to pkg, "replacing" to replacing))
+            if (eventType == "package_removed" && (pkg == context.packageName || pkg == "com.kuro.launcher")) {
+                KuroTelemetry.logEvent(context, "uninstall_attempt", mapOf("pkg" to pkg), source = "l1")
+            }
         }
     }
 
@@ -96,11 +135,32 @@ class KuroAccessibilityService : AccessibilityService() {
             ContextCompat.registerReceiver(this, packageReceiver, pkgFilter, ContextCompat.RECEIVER_EXPORTED)
             packageReceiverRegistered = true
         }
+        if (!contextReceiverRegistered) {
+            val ctxFilter = IntentFilter().apply {
+                addAction(Intent.ACTION_POWER_CONNECTED)
+                addAction(Intent.ACTION_POWER_DISCONNECTED)
+                addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
+                addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+            }
+            ContextCompat.registerReceiver(this, contextReceiver, ctxFilter, ContextCompat.RECEIVER_EXPORTED)
+            contextReceiverRegistered = true
+        }
         KuroNetworkController.start(this)
         KuroTelemetry.logEvent(this, "accessibility_connected")
+        KuroTelemetry.recordCollectorState(this, "l1", true, "connected")
+        KuroTelemetry.runFullHealthSnapshot(this)
+        heartbeatJob?.cancel()
+        heartbeatJob = serviceScope.launch {
+            while (isActive) {
+                KuroTelemetry.recordCollectorHeartbeat(this@KuroAccessibilityService, "l1")
+                delay(60_000L)
+            }
+        }
     }
 
     override fun onDestroy() {
+        heartbeatJob?.cancel()
+        heartbeatJob = null
         GuardRuntimeState.setAccessibilityRunning(false)
         KuroNetworkController.stop(this)
         KuroTelemetry.flushActiveSession(this)
@@ -118,12 +178,39 @@ class KuroAccessibilityService : AccessibilityService() {
             }
             packageReceiverRegistered = false
         }
+        if (contextReceiverRegistered) {
+            try {
+                unregisterReceiver(contextReceiver)
+            } catch (_: Exception) {
+            }
+            contextReceiverRegistered = false
+        }
         KuroTelemetry.logEvent(this, "accessibility_disconnected")
+        KuroTelemetry.recordCollectorState(this, "l1", false, "destroy")
         serviceScope.cancel()
         super.onDestroy()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> {
+                KuroTelemetry.recordInteraction(KuroTelemetry.INTERACTION_CLICK)
+                return
+            }
+            AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> {
+                KuroTelemetry.recordInteraction(KuroTelemetry.INTERACTION_LONG_CLICK)
+                return
+            }
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
+                KuroTelemetry.recordInteraction(KuroTelemetry.INTERACTION_SCROLL)
+                return
+            }
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
+                KuroTelemetry.recordInteraction(KuroTelemetry.INTERACTION_TEXT_EDIT)
+                return
+            }
+        }
+
         KuroTelemetry.captureScreenTimeAndSummaryIfDue(this)
         KuroTelemetry.checkSystemIntegrityIfDue(
             context = this,
@@ -188,13 +275,18 @@ class KuroAccessibilityService : AccessibilityService() {
                 packageName in AccessTargetResolver.PERMISSION_CONTROLLER_PACKAGES
         }?.let(AccessibilityTreeExtractor::collectSettingsFacts)
 
+        val resolvedClass = event.className?.toString() ?: activeRoot?.className?.toString()
+        if (packageName == AccessTargetResolver.ANDROID_SETTINGS_PACKAGE) {
+            logSettingsProbeIfDue(resolvedClass, settingsFacts?.first.orEmpty().toList())
+        }
+
         val target = if (packageName == TelegramUiClassifier.PACKAGE && activeRoot?.packageName?.toString() == packageName) {
             AccessTarget.Telegram(telegramClassifier.classify(AccessibilityTreeExtractor.collectTelegramFacts(activeRoot)))
         } else {
             targetResolver.resolve(
                 AccessTargetFacts(
                     packageName = packageName,
-                    className = event.className?.toString() ?: activeRoot?.className?.toString(),
+                    className = resolvedClass,
                     visibleTexts = settingsFacts?.first.orEmpty(),
                     settingsViewIds = settingsFacts?.second.orEmpty()
                 )
@@ -220,7 +312,7 @@ class KuroAccessibilityService : AccessibilityService() {
 
         if (!packageName.isNullOrBlank() && !isImePackage(packageName)) {
             if (packageName in LAUNCHER_OR_SHELL_PACKAGES) {
-                KuroTelemetry.endActiveSession(this)
+                KuroTelemetry.endActiveSession(this, packageName)
             } else if (packageName != this.packageName) {
                 val afterUnlock = pendingAfterUnlock
                 if (afterUnlock) {
@@ -306,6 +398,31 @@ class KuroAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun logSettingsProbeIfDue(className: String?, visibleTexts: List<String>) {
+        val joined = (listOfNotNull(className) + visibleTexts.take(12)).joinToString(" ").lowercase()
+        val category = when {
+            "accessibility" in joined || "спец" in joined -> "accessibility"
+            "admin" in joined || "администратор" in joined -> "device_admin"
+            "datetime" in joined || "date" in joined || "дата" in joined -> "date_time"
+            "privatedns" in joined || "dns" in joined -> "dns_network"
+            "development" in joined || "usb" in joined || "отладк" in joined -> "developer_options"
+            "battery" in joined || "батар" in joined -> "battery"
+            "application" in joined || "installedapp" in joined || "приложен" in joined -> "app_info"
+            else -> "other"
+        }
+        val now = System.currentTimeMillis()
+        if (category == lastSettingsProbeCategory && now - lastSettingsProbeAt < 10_000L) return
+        lastSettingsProbeCategory = category
+        lastSettingsProbeAt = now
+        val header = visibleTexts.firstOrNull { it.isNotBlank() }?.take(64) ?: ""
+        KuroTelemetry.logEvent(
+            this,
+            "settings_probe",
+            mapOf("category" to category, "cls" to (className ?: "").take(80), "header" to header),
+            source = "l1"
+        )
+    }
+
     private fun isRelevantEvent(eventType: Int, packageName: String?): Boolean {
         if (packageName.isNullOrBlank()) return false
         val monitored = isMonitoredPackage(packageName)
@@ -326,6 +443,10 @@ class KuroAccessibilityService : AccessibilityService() {
             "com.android.systemui"
         )
         private const val BASE_EVENT_TYPES =
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                AccessibilityEvent.TYPE_VIEW_CLICKED or
+                AccessibilityEvent.TYPE_VIEW_LONG_CLICKED or
+                AccessibilityEvent.TYPE_VIEW_SCROLLED or
+                AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
     }
 }

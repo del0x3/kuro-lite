@@ -62,11 +62,32 @@ class KuroLinkBrowserActivity : ComponentActivity() {
                 override fun onHostChanged(host: String, isBlocked: Boolean) {
                     currentHost = host
                     isBlockedBanner = isBlocked
-                    if (!isBlocked && host.isNotBlank() && host != "KURO Browser") {
-                        KuroTelemetry.recordBrowserHostTransition(this@KuroLinkBrowserActivity, host)
-                    } else if (isBlocked) {
+                    if (isBlocked) {
                         KuroTelemetry.flushBrowserSession(this@KuroLinkBrowserActivity)
                     }
+                }
+
+                override fun onPageVisit(url: String, title: String?, referrerHost: String?, navType: String) {
+                    KuroTelemetry.recordBrowserVisitTransition(
+                        context = this@KuroLinkBrowserActivity,
+                        rawUrl = url,
+                        title = title.orEmpty(),
+                        referrerHost = referrerHost.orEmpty(),
+                        navType = navType
+                    )
+                }
+
+                override fun onDownloadStarted(fileName: String, url: String, mimeType: String?) {
+                    KuroTelemetry.recordBrowserDownloadStarted(this@KuroLinkBrowserActivity, fileName, url, mimeType)
+                }
+
+                override fun onExternalAppRedirect(targetPackage: String, scheme: String, isPaymentLike: Boolean) {
+                    KuroTelemetry.recordBrowserExternalRedirect(
+                        this@KuroLinkBrowserActivity,
+                        targetPackage,
+                        scheme,
+                        isPaymentLike
+                    )
                 }
 
                 override fun onProgressChanged(progress: Int) {
@@ -121,9 +142,22 @@ class KuroLinkBrowserActivity : ComponentActivity() {
                     loadProgress = loadProgress,
                     canGoBack = canGoBack,
                     canGoForward = canGoForward,
-                    onBack = { if (controller.webView.canGoBack()) controller.webView.goBack() },
-                    onForward = { if (controller.webView.canGoForward()) controller.webView.goForward() },
-                    onReload = { controller.webView.reload() },
+                    onBack = {
+                        if (controller.webView.canGoBack()) {
+                            controller.markNextNavType("back")
+                            controller.webView.goBack()
+                        }
+                    },
+                    onForward = {
+                        if (controller.webView.canGoForward()) {
+                            controller.markNextNavType("forward")
+                            controller.webView.goForward()
+                        }
+                    },
+                    onReload = {
+                        controller.markNextNavType("reload")
+                        controller.webView.reload()
+                    },
                     onCopyUrl = { controller.copyCurrentUrl() }
                 )
             }

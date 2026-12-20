@@ -43,6 +43,9 @@ interface KuroBrowserCallbacks {
     fun onFinishActivity()
     fun onUrlBlocked(rawUrl: String) {}
     fun onDangerousDownloadBlocked(fileName: String) {}
+    fun onPageVisit(url: String, title: String?, referrerHost: String?, navType: String) {}
+    fun onDownloadStarted(fileName: String, url: String, mimeType: String?) {}
+    fun onExternalAppRedirect(targetPackage: String, scheme: String, isPaymentLike: Boolean) {}
 }
 
 class KuroWebViewController(
@@ -53,6 +56,12 @@ class KuroWebViewController(
 ) {
     private var pendingFilePathCallback: ValueCallback<Array<Uri>>? = null
     private val activePopupWebViews = mutableListOf<WebView>()
+    private var lastLoadedHost: String? = null
+    private var pendingNavType: String = "incoming"
+
+    fun markNextNavType(navType: String) {
+        pendingNavType = navType
+    }
 
     val webView: WebView = createConfiguredWebView()
 
@@ -98,13 +107,19 @@ class KuroWebViewController(
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                callbacks.onHostChanged(Uri.parse(url).host ?: "KURO Browser", false)
+                val host = Uri.parse(url).host ?: "KURO Browser"
+                callbacks.onHostChanged(host, false)
+                val navType = pendingNavType
+                pendingNavType = "link"
+                callbacks.onPageVisit(url, view.title, lastLoadedHost, navType)
+                if (host != "KURO Browser") lastLoadedHost = host
                 updateNavButtons(view)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 callbacks.onProgressChanged(0)
                 CookieManager.getInstance().flush()
+                callbacks.onPageVisit(url, view.title, lastLoadedHost, "link")
                 updateNavButtons(view)
             }
 
@@ -143,6 +158,14 @@ class KuroWebViewController(
         webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 callbacks.onProgressChanged(if (newProgress >= 100) 0 else newProgress)
+            }
+
+            override fun onReceivedTitle(view: WebView?, title: String?) {
+                super.onReceivedTitle(view, title)
+                val url = view?.url
+                if (!url.isNullOrBlank() && !title.isNullOrBlank()) {
+                    callbacks.onPageVisit(url, title, lastLoadedHost, "link")
+                }
             }
 
             override fun onCreateWindow(
@@ -427,6 +450,7 @@ class KuroWebViewController(
                         val resolved = activity.packageManager.resolveActivity(parsedIntent, 0)
                         val packageName = resolved?.activityInfo?.packageName
                         if (packageName != null && isAppAllowed(packageName)) {
+                            callbacks.onExternalAppRedirect(packageName, "intent", isPaymentLikeTarget(packageName, url))
                             activity.startActivity(parsedIntent)
                             return true
                         }
@@ -447,7 +471,10 @@ class KuroWebViewController(
                 } catch (_: Exception) {}
             } else if (scheme in setOf("tel", "mailto", "sms") || isInstalledAppScheme(uri)) {
                 try {
-                    activity.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    val viewIntent = Intent(Intent.ACTION_VIEW, uri)
+                    val targetPkg = activity.packageManager.resolveActivity(viewIntent, 0)?.activityInfo?.packageName ?: scheme
+                    callbacks.onExternalAppRedirect(targetPkg, scheme, isPaymentLikeTarget(targetPkg, url))
+                    activity.startActivity(viewIntent)
                     return true
                 } catch (_: Exception) {}
             }
@@ -489,10 +516,17 @@ class KuroWebViewController(
                 setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, decision.fileName)
             }
             dm.enqueue(request)
+            callbacks.onDownloadStarted(decision.fileName, normalizedUrl, decision.mimeType)
             Toast.makeText(activity, "Загрузка: ${decision.fileName}", Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {
             Toast.makeText(activity, "Не удалось начать загрузку файла", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun isPaymentLikeTarget(packageName: String, url: String): Boolean {
+        val hay = "$packageName $url".lowercase()
+        return listOf("privat", "mono", "raif", "fuib", "bank", "pay", "liqpay", "diia", "wayforpay", "portmone")
+            .any { it in hay }
     }
 
     private fun updateNavButtons(view: WebView) {

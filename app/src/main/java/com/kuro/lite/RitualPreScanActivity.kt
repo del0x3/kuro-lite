@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import com.kuro.lite.core.designsystem.theme.KuroTheme
 import com.kuro.lite.core.telemetry.KuroTelemetry
+import com.kuro.lite.core.telemetry.TelemetryAggregator
 import com.kuro.lite.feature.ritual.data.ToothbrushAlarmScheduler
 import com.kuro.lite.feature.ritual.domain.RitualSlots
 import com.kuro.lite.feature.ritual.ui.RitualPreScanScreen
@@ -51,6 +52,17 @@ class RitualPreScanActivity : ComponentActivity() {
             return
         }
 
+        val startedAtMs = System.currentTimeMillis()
+        val plannedHour = if (slot == RitualSlots.SLOT_MORNING) store.morningHour else store.eveningHour
+        val plannedMinute = if (slot == RitualSlots.SLOT_MORNING) store.morningMinute else store.eveningMinute
+        val plannedTime = String.format(Locale.US, "%02d:%02d", plannedHour, plannedMinute)
+        KuroTelemetry.logEvent(
+            this,
+            "ritual_started",
+            mapOf("slot" to slot, "mode" to "pre_scan", "plannedTime" to plannedTime),
+            source = "ritual"
+        )
+
         val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
         hasCameraPermission.value = granted
@@ -71,10 +83,23 @@ class RitualPreScanActivity : ComponentActivity() {
                         store.markCompletedForDate(slot, today)
                         RitualReminderReceiver.cancelNotification(this@RitualPreScanActivity, slot)
                         ToothbrushAlarmScheduler.rescheduleAll(this@RitualPreScanActivity)
+                        val completedAtMs = System.currentTimeMillis()
+                        val durationSec = ((completedAtMs - startedAtMs) / 1000L).coerceAtLeast(0L)
+                        val hashes = requirements.joinToString(",") { TelemetryAggregator.hashShort(it.value) }
                         KuroTelemetry.logEvent(
                             this@RitualPreScanActivity,
                             "ritual_precompleted",
-                            mapOf("slot" to slot, "date" to today, "scanCount" to requirements.size)
+                            mapOf(
+                                "slot" to slot,
+                                "date" to today,
+                                "scanCount" to requirements.size,
+                                "startedAt" to startedAtMs,
+                                "completedAt" to completedAtMs,
+                                "durationSec" to durationSec,
+                                "plannedTime" to plannedTime,
+                                "barcodeHashes" to hashes
+                            ),
+                            source = "ritual"
                         )
                         val hour = if (slot == RitualSlots.SLOT_MORNING) store.morningHour else store.eveningHour
                         val minute = if (slot == RitualSlots.SLOT_MORNING) store.morningMinute else store.eveningMinute

@@ -10,6 +10,7 @@ import com.kuro.lite.feature.night.data.KuroNightController
 import com.kuro.lite.feature.night.data.KuroNightScheduler
 import com.kuro.lite.feature.ritual.data.ToothbrushAlarmScheduler
 import com.kuro.lite.feature.ritual.data.ToothbrushAlarmStore
+import java.util.TimeZone
 
 class ToothbrushBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -18,9 +19,28 @@ class ToothbrushBootReceiver : BroadcastReceiver() {
             return
         }
 
+        when (intent.action) {
+            Intent.ACTION_TIME_CHANGED -> KuroTelemetry.logEvent(context, "time_changed", source = "l3")
+            Intent.ACTION_TIMEZONE_CHANGED -> KuroTelemetry.logEvent(
+                context,
+                "timezone_changed",
+                mapOf("tz" to TimeZone.getDefault().id),
+                source = "l3"
+            )
+            Intent.ACTION_BOOT_COMPLETED -> {
+                KuroTelemetry.logEvent(context, "device_boot", source = "l3")
+                if (context.packageManager.isSafeMode) {
+                    KuroTelemetry.logEvent(context, "safe_mode_boot", source = "l3")
+                }
+            }
+            Intent.ACTION_MY_PACKAGE_REPLACED -> KuroTelemetry.logEvent(context, "package_replaced", source = "l3")
+        }
+
         ToothbrushAlarmScheduler.rescheduleAll(context)
         KuroNightScheduler.rescheduleAll(context)
         KuroNightController.reconcileOnBoot(context)
+        TelemetryMaintenanceJobService.schedule(context)
+        KuroTelemetry.recordCollectorState(context, "l3", true, intent.action ?: "boot")
 
         val activeSlot = ToothbrushAlarmStore(context).activeAlarmSlot
         if (activeSlot != null) {

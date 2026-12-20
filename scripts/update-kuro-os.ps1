@@ -62,12 +62,13 @@ if ($LASTEXITCODE -ne 0) { throw "Ошибка установки KURO Lite." }
 if ($LASTEXITCODE -ne 0) { throw "Ошибка установки KURO Launcher." }
 
 Write-Host "[4/6] Выдача разрешений, ролей HOME/BROWSER и Doze whitelist..." -ForegroundColor Cyan
-foreach ($perm in @("android.permission.CAMERA", "android.permission.POST_NOTIFICATIONS", "android.permission.WRITE_SECURE_SETTINGS")) {
+foreach ($perm in @("android.permission.CAMERA", "android.permission.POST_NOTIFICATIONS", "android.permission.WRITE_SECURE_SETTINGS", "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION")) {
     & $adb @adbArgs shell pm grant com.kuro.lite $perm 2>$null | Out-Null
 }
-foreach ($op in @("GET_USAGE_STATS", "WRITE_SETTINGS", "SCHEDULE_EXACT_ALARM", "SYSTEM_ALERT_WINDOW")) {
-    & $adb @adbArgs shell appops set com.kuro.lite $op allow
+foreach ($op in @("GET_USAGE_STATS", "WRITE_SETTINGS", "SCHEDULE_EXACT_ALARM", "SYSTEM_ALERT_WINDOW", "ACCESS_RESTRICTED_SETTINGS")) {
+    & $adb @adbArgs shell appops set com.kuro.lite $op allow 2>$null | Out-Null
 }
+& $adb @adbArgs shell cmd notification allow_listener com.kuro.lite/com.kuro.lite.KuroNotificationListenerService 2>$null | Out-Null
 & $adb @adbArgs shell dumpsys deviceidle whitelist +com.kuro.lite | Out-Null
 & $adb @adbArgs shell dumpsys deviceidle whitelist +com.kuro.launcher | Out-Null
 & $adb @adbArgs shell cmd role add-role-holder --user 0 android.app.role.BROWSER com.kuro.lite | Out-Null

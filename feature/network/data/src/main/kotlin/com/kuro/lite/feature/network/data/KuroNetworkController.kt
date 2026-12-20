@@ -37,6 +37,7 @@ object KuroNetworkController {
     @Volatile private var networkCallback: ConnectivityManager.NetworkCallback? = null
     @Volatile private var fallbackNetworkId: Long? = null
     @Volatile private var activeNetwork: Network? = null
+    @Volatile private var lastLoggedNetworkState: String? = null
 
     fun start(context: Context) {
         if (callbackRegistered) return
@@ -117,6 +118,24 @@ object KuroNetworkController {
                 val hasInternet = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
                 val isValidated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
                 val hasCaptivePortal = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
+                val vpnActive = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+                val metered = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == false
+                val netSignature = "$transport|$vpnActive|$hasCaptivePortal|$isValidated"
+                if (lastLoggedNetworkState != netSignature) {
+                    lastLoggedNetworkState = netSignature
+                    KuroTelemetry.logEvent(
+                        app,
+                        "network_changed",
+                        mapOf(
+                            "transport" to transport.name,
+                            "vpn" to vpnActive.toString(),
+                            "captivePortal" to hasCaptivePortal.toString(),
+                            "validated" to isValidated.toString(),
+                            "metered" to metered.toString()
+                        ),
+                        source = "network"
+                    )
+                }
                 val privateDnsBroken = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
                     lp?.isPrivateDnsActive == true &&
                     hasInternet &&

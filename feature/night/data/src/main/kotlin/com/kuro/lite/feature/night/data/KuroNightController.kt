@@ -27,6 +27,10 @@ object KuroNightController {
         config: NightConfig = NightConfig()
     ): Boolean {
         val store = KuroNightStore(context)
+        if (store.isNightActive && trigger != "debug_test") {
+            cachedNightActive = true
+            return true
+        }
         val currentSnapshot = KuroNightDisplayAdapter.readSnapshot(context)
         store.saveSnapshotIfAbsent(currentSnapshot)
         val applied = KuroNightDisplayAdapter.applyNightDisplay(context, config)
@@ -50,6 +54,9 @@ object KuroNightController {
     ): Boolean {
         cachedNightActive = false
         val store = KuroNightStore(context)
+        if (!store.isNightActive && trigger != "owner_adb") {
+            return true
+        }
         val snapshot = store.getSavedSnapshot()
         val restored = KuroNightDisplayAdapter.restoreDayDisplay(context, snapshot)
         store.clearSession()

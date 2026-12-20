@@ -41,10 +41,25 @@ class ToothbrushAlarmService : Service() {
             } else {
                 0L
             }
+            val startedAtMs = intent.getLongExtra(EXTRA_STARTED_AT_MS, ringStartedAtMs)
+            val completedAtMs = intent.getLongExtra(EXTRA_COMPLETED_AT_MS, System.currentTimeMillis())
+            val wrongAttempts = intent.getIntExtra(EXTRA_WRONG_ATTEMPTS, 0)
+            val plannedTime = intent.getStringExtra(EXTRA_PLANNED_TIME).orEmpty()
+            val barcodeHashes = intent.getStringExtra(EXTRA_BARCODE_HASHES).orEmpty()
             KuroTelemetry.logEvent(
                 this,
                 "alarm_dismissed",
-                mapOf("slot" to slot, "method" to method, "ringDurationSec" to durationSec)
+                mapOf(
+                    "slot" to slot,
+                    "method" to method,
+                    "ringDurationSec" to durationSec,
+                    "startedAt" to startedAtMs,
+                    "completedAt" to completedAtMs,
+                    "wrongAttempts" to wrongAttempts,
+                    "plannedTime" to plannedTime,
+                    "barcodeHashes" to barcodeHashes
+                ),
+                source = "ritual"
             )
             KuroTelemetry.captureScreenTimeAndSummaryIfDue(this, force = true)
             stopAlarmAndSelf()
@@ -233,6 +248,11 @@ class ToothbrushAlarmService : Service() {
         const val ACTION_START = "com.kuro.lite.action.TOOTHBRUSH_ALARM_START"
         const val ACTION_STOP = "com.kuro.lite.action.TOOTHBRUSH_ALARM_STOP"
         const val EXTRA_DISMISS_METHOD = "dismiss_method"
+        const val EXTRA_STARTED_AT_MS = "started_at_ms"
+        const val EXTRA_COMPLETED_AT_MS = "completed_at_ms"
+        const val EXTRA_WRONG_ATTEMPTS = "wrong_attempts"
+        const val EXTRA_PLANNED_TIME = "planned_time"
+        const val EXTRA_BARCODE_HASHES = "barcode_hashes"
         private const val CHANNEL_ID = "kuro_toothbrush_alarm"
         private const val NOTIFICATION_ID = 2001
     }
